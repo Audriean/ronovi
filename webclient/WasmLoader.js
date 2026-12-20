@@ -2,7 +2,8 @@
 // local dev settings, then loads WasmPlayer.js.
 (() => {
   const params = new URLSearchParams(location.search);
-  const engineBase = params.get('engineBase') || `${location.origin}/engine`;
+  const moduleBase = new URL('.', document.currentScript.src);
+  const engineBase = params.get('engineBase') || moduleBase.href.replace(/\/$/, '');
   window.__wasmLoaderContext = {
     engineBase,
     server: params.get('server') || 'prod',
@@ -24,9 +25,11 @@
   let authCookie = params.get('cookie') || 'local-dev';
   window.__wasmDevSettings = {
     baseUrl: params.get('baseUrl') || undefined,
-    // The engine's roblox.com requests go to the local backend (/proxy/<url>).
+    // The engine's roblox.com requests use the local backend only when it is
+    // available (for example, on a local server). GitHub Pages serves assets
+    // directly and must not route them through a nonexistent /proxy endpoint.
     apiProxy: {
-      url: (u) => `${location.origin}/proxy/${u}`,
+      url: (u) => params.get('proxy') ? `${location.origin}/proxy/${u}` : u,
       authHeaders: () => ({}),
     },
     skipDeviceProbe: true,
@@ -41,6 +44,7 @@
   // Every roblox.com / rbxcdn.com request from the page (flags, locales, ...)
   // goes to the local backend instead (tools/backend.js).
   const toBackend = (u) => {
+    if (!params.get('proxy')) return u;
     try {
       const x = new URL(u, location.href);
       if (x.origin !== location.origin && /(^|\.)(roblox\.com|rbxcdn\.com)$/.test(x.hostname)) return `${location.origin}/proxy/${x.href}`;
@@ -65,6 +69,6 @@
   Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
 
   const s = document.createElement('script');
-  s.src = `${location.origin}/WasmPlayer.js`;
+  s.src = new URL('WasmPlayer.js', moduleBase).href;
   document.head.appendChild(s);
 })();

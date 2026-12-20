@@ -2,7 +2,9 @@
   if (typeof self === 'undefined' || self.__rbxProxyInstalled) return;
   self.__rbxProxyInstalled = true;
   var origin = self.location.origin;
+  var useLocalProxy = new URLSearchParams(self.location.search).get('proxy') !== null;
   var rewrite = function (u) {
+    if (!useLocalProxy) return u;
     try {
       var x = new URL(u, self.location.href);
       if (x.origin !== origin && /(^|\.)(roblox\.com|rbxcdn\.com)$/.test(x.hostname)) return origin + '/proxy/' + x.href;
