@@ -152,8 +152,8 @@ async function discordRoute(origin, req, res, url, pathname, user) {
     const back = attempt.mode === 'link' ? attempt.returnTo : `/?mode=${attempt.mode}`
     const code = url.searchParams.get('code')
     if (!code) return redirect(res, withNotice(back, 'canceled'))
-    const account = await discord.exchange(origin, code, attempt.verifier)
-    if (!account) return redirect(res, withNotice(back, 'failed'))
+    const { account, failure } = await discord.exchange(origin, code, attempt.verifier)
+    if (!account) return redirect(res, withNotice(back, failure))
     if (attempt.mode === 'link') {
       if (user?.id !== attempt.userId) return redirect(res, '/?mode=login&discord=expired')
       if (user.twoStep === 'discord') return redirect(res, withNotice(back, 'locked'))

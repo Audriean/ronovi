@@ -5,6 +5,8 @@
     canceled: ['Discord sign-in was canceled.', true],
     expired: ['That Discord sign-in expired. Try again.', true],
     failed: ["Discord didn't confirm your account. Try again.", true],
+    secret: ["Discord rejected this site's client secret. The site owner needs to update it.", true],
+    busy: ["Discord isn't answering right now. Try again in a minute.", true],
     banned: ['This account is banned. Log in with your password to see the reason.', true],
     new: ["That Discord account isn't linked yet. Finish signing up, or log in with your password and link it in Settings."],
   }

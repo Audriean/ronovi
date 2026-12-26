@@ -14,11 +14,13 @@ const origin = `http://localhost:${PORT}`
 const data = mkdtempSync(path.join(tmpdir(), 'ronovi-test-'))
 let server, fake
 let discordUser = { id: '100', username: 'wumpus' }
+let tokenError
 const challenges = new Map(), messages = []
 
 before(async () => {
   fake = http.createServer(async (req, res) => {
     if (req.url === '/api/oauth2/token') {
+      if (tokenError) return res.writeHead(tokenError[0]).end(tokenError[1])
       let text = ''
       for await (const chunk of req) text += chunk
       const form = new URLSearchParams(text)
@@ -119,6 +121,16 @@ test('a linked Discord account logs in, and forged or reused state is refused', 
   await other.request('/auth/discord/login')
   assert.match((await other.request('/auth/discord/callback?code=code&state=forged')).headers.get('location'), /discord=expired/)
   assert.match((await other.request('/auth/discord/callback?code=code&state=')).headers.get('location'), /discord=expired/)
+})
+
+test('a refused Discord sign-in says why', async () => {
+  const errors = { secret: [401, '{"error":"invalid_client"}'], failed: [400, '{"error":"invalid_grant"}'], busy: [429, 'slow down'] }
+  try {
+    for (const [notice, error] of Object.entries(errors)) {
+      tokenError = error
+      assert.equal(await new Browser().discord('/auth/discord/login', { id: '2', username: 'two' }), '/?mode=login&discord=' + notice)
+    }
+  } finally { tokenError = undefined }
 })
 
 test('linking works once per Discord account and only returns to local pages', async () => {

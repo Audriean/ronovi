@@ -29,20 +29,29 @@ export function finish(req, res, state) {
   return attempt && state && sameText(attempt.state, state) ? attempt : null
 }
 
+// Tells a wrong client secret and a Discord outage apart from a sign-in that simply failed.
+async function refused(step, res) {
+  const text = (await res.text()).slice(0, 300)
+  console.warn(`Discord ${step} returned`, res.status, text)
+  if (text.includes('invalid_client')) return { failure: 'secret' }
+  return { failure: res.status === 400 ? 'failed' : 'busy' }
+}
+
+// Returns { account } or { failure }, where failure names a notice in public/brand/discord.js.
 export async function exchange(origin, code, verifier) {
   try {
     const form = { grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirectUri(origin), code_verifier: verifier }
     if (clientSecret) form.client_secret = clientSecret
     const tokenResponse = await fetch(`${base}/api/oauth2/token`, { method: 'POST', headers: discordAgent, body: new URLSearchParams(form), signal: AbortSignal.timeout(10000) })
-    if (!tokenResponse.ok) return console.warn('Discord token exchange returned', tokenResponse.status, (await tokenResponse.text()).slice(0, 300)), null
+    if (!tokenResponse.ok) return await refused('token exchange', tokenResponse)
     const { access_token } = await tokenResponse.json()
     const userResponse = await fetch(`${base}/api/v10/users/@me`, { headers: { ...discordAgent, Authorization: `Bearer ${access_token}` }, signal: AbortSignal.timeout(10000) })
-    if (!userResponse.ok) return console.warn('Discord user lookup returned', userResponse.status), null
+    if (!userResponse.ok) return await refused('user lookup', userResponse)
     const { id, username } = await userResponse.json()
-    return /^\d{1,20}$/.test(id) && username ? { id, name: String(username).slice(0, 64) } : null
+    return /^\d{1,20}$/.test(id) && username ? { account: { id, name: String(username).slice(0, 64) } } : { failure: 'failed' }
   } catch (err) {
     console.warn('Discord sign-in failed:', err.message)
-    return null
+    return { failure: 'busy' }
   }
 }
 
