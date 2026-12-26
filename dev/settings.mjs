@@ -1,4 +1,4 @@
-import { all, get, run, transaction } from './db.mjs'
+import { all, get, run, temporary, transaction } from './db.mjs'
 import { ApiError, cookies, setCookie } from './http.mjs'
 import * as discord from './discord.mjs'
 import * as dm from './dm.mjs'
@@ -67,7 +67,7 @@ function changeTwoStep({ req, user }, method, event, key = null, step = 0) {
   security.logEvent(req, user.id, event)
 }
 
-const setups = new Map()
+const setups = temporary('setups', 10 * 60 * 1000)
 function takeSetup(user, method) {
   const setup = setups.get(user.id)
   if (setup?.method !== method || setup.expires < Date.now()) throw new ApiError(400, 'This setup expired. Start again.')
