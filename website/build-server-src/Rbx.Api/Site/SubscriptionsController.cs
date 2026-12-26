@@ -159,7 +159,7 @@ public class SubscriptionsController(AppDb db, PremiumService premium, CreatorSt
                 {
                     subscriptionId = $"plus-{me.Id}",
                     subscriptionProductId = PlusProductId,
-                    subscriptionProductName = "Ronovi Plus",
+                    subscriptionProductName = "Rovix Plus",
                     subscriptionProductType = "Blackbird",
                     subscriptionProductPrice = PlusTier,
                     subscriptionProductPriceUnit = "Robux",
@@ -198,7 +198,7 @@ public class SubscriptionsController(AppDb db, PremiumService premium, CreatorSt
             errorCode = 0, errorMessage = "",
             subscriptionProductModel = new
             {
-                subscriptionProductId = PlusProductId, subscriptionProductName = "Ronovi Plus",
+                subscriptionProductId = PlusProductId, subscriptionProductName = "Rovix Plus",
                 subscriptionProductType = "Blackbird", subscriptionProductPrice = PlusTier,
                 subscriptionProductPriceUnit = "Robux", isLifetime = false,
                 expiration = m.ExpiresAt, renewal = m.RenewalEnabled, created = m.StartedAt,

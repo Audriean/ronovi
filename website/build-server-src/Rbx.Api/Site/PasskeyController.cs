@@ -66,7 +66,7 @@ public class PasskeyController(AppDb db, TimeProvider clock) : ControllerBase
             publicKey = new
             {
                 challenge,
-                rp = new { id = Request.Host.Host, name = "Ronovi" },
+                rp = new { id = Request.Host.Host, name = "Rovix" },
                 user = new { id = B64(Encoding.UTF8.GetBytes(me.Id.ToString())), name = me.Username, displayName = me.DisplayName },
                 pubKeyCredParams = new[] { new { type = "public-key", alg = -7 }, new { type = "public-key", alg = -257 } },
                 timeout = 600000,

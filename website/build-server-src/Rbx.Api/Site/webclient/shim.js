@@ -12,11 +12,11 @@
     return u;
   };
   self.__ryzonRedirect = (reason, path) => {
-    console.error('[Ronovi] web client refused to start:', reason, path);
+    console.error('[Rovix] web client refused to start:', reason, path);
     if (/^\/login/.test(path) && !/[?&]wasmRedirect=1/.test(self.location.search)) { self.location.replace(path); return; }
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#1b1d22;color:#fff;font:14px sans-serif;padding:14px 18px';
-    box.textContent = 'The web client could not start (' + reason + '). Use the Ronovi app to play: ' + self.location.origin + '/games/' + (new URLSearchParams(self.location.search).get('placeId') || '');
+    box.textContent = 'The web client could not start (' + reason + '). Use the Rovix app to play: ' + self.location.origin + '/games/' + (new URLSearchParams(self.location.search).get('placeId') || '');
     (document.body || document.documentElement).appendChild(box);
   };
   if (self.navigation && self.navigation.addEventListener) self.navigation.addEventListener('navigate', (e) => {

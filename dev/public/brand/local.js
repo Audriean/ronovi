@@ -135,7 +135,7 @@
     watch(content, () => {
       const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT)
       while (walker.nextNode()) {
-        if (walker.currentNode.nodeValue === 'Something went wrong') walker.currentNode.nodeValue = "Ronovi Plus isn't available yet"
+        if (walker.currentNode.nodeValue === 'Something went wrong') walker.currentNode.nodeValue = "Rovix Plus isn't available yet"
       }
     })
   }

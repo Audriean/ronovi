@@ -2,9 +2,9 @@
   const NAMES = /Roblox|ROBLOX|Robux/
   const KEEP = '[data-ryzon-keep],.ryzon-gate,input,textarea,script,style,[class*="display-name"],[class*="user-name"],[class*="username"]:not(.page-content),[class*="description"],[class*="message-body"]'
   const swap = text => text
-    .replace(/(?:©\s*\d{4}\s*)?Roblox Corporation\. Roblox, the Roblox logo.*countries\./s, 'Ronovi LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.')
-    .replace(/(\b(?:to|with|of|from) )?Roblox Corporation/g, (all, before) => before ? all : 'Ronovi LLC')
-    .replace(/Roblox(?! Corporation)/g, 'Ronovi').replace(/ROBLOX/g, 'RONOVI').replace(/Robux/g, 'Credits')
+    .replace(/(?:©\s*\d{4}\s*)?Roblox Corporation\. Roblox, the Roblox logo.*countries\./s, 'Rovix LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.')
+    .replace(/(\b(?:to|with|of|from) )?Roblox Corporation/g, (all, before) => before ? all : 'Rovix LLC')
+    .replace(/Roblox(?! Corporation)/g, 'Rovix').replace(/ROBLOX/g, 'ROVIX').replace(/Robux/g, 'Credits')
 
   function text(node) {
     if (!NAMES.test(node.nodeValue) || node.parentElement?.closest(KEEP)) return

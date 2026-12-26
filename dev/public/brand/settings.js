@@ -56,10 +56,10 @@ function account() {
         field('New username', 'username', { maxLength: 20, autocomplete: 'off' }, 'You can do this once every 7 days.'), password(),
       ], 'Save', values => act('username', values, 'Username changed')))),
       row('Discord: ', discord.name ?? 'None', discord.configured && button(discord.name ? 'Change' : 'Add', linkDiscord))),
-    card('Email address', text('No email address yet.'), hint("Ronovi can't send email yet, so you can't add one.")),
+    card('Email address', text('No email address yet.'), hint("Rovix can't send email yet, so you can't add one.")),
     card('Discord', discord.name
       ? toggle('Show my Discord name on my profile', discord.shown, 'show-discord')
-      : [text('No Discord account is linked to your Ronovi account.'), discord.configured ? button('Link Discord', linkDiscord) : hint("Discord sign-in isn't set up on this server yet.")]),
+      : [text('No Discord account is linked to your Rovix account.'), discord.configured ? button('Link Discord', linkDiscord) : hint("Discord sign-in isn't set up on this server yet.")]),
     card('Login methods',
       h('div', { class: 'rs-callout' }, icon('fingerprint'),
         h('div', {}, h('b', {}, discord.name ? 'Discord login is on' : 'Tired of passwords?'), hint(discord.name ? `Log in with ${discord.name} instead of your password.` : 'Log in with your Discord account instead.')),
@@ -85,7 +85,7 @@ function discordCodes() {
 function authenticator() {
   ask('Set up authenticator app', [password()], 'Continue', async values => {
     const { key, link } = await api(`${API}/two-step/app`, values)
-    ask('Add Ronovi to your app', [
+    ask('Add Rovix to your app', [
       h('div', { class: 'rs-key' }, h('p', {}, 'Choose "Enter a setup key" in your app and type this key:'), h('code', {}, key.match(/.{4}/g).join(' ')), h('a', { href: link }, 'On your phone? Open it in your app')),
       codeField(),
     ], 'Turn on', code => act('two-step/app/confirm', code, 'Authenticator app is on'))
@@ -121,8 +121,8 @@ const privacy = () => [
   card('Friends', toggle('Let other players send me friend requests', state.acceptsRequests, 'friend-requests')),
   card('Profile', state.discord.name ? toggle('Show my Discord name on my profile', state.discord.shown, 'show-discord') : text('No Discord account is linked.')),
 ]
-const notifications = () => [card(null, text("Ronovi doesn't send notifications yet."))]
-const payments = () => [card(null, text('No payment methods. Nothing is for sale on Ronovi.'))]
+const notifications = () => [card(null, text("Rovix doesn't send notifications yet."))]
+const payments = () => [card(null, text('No payment methods. Nothing is for sale on Rovix.'))]
 const credits = () => [card('Balance', h('p', { class: 'rs-balance' }, state.credits.toLocaleString()), h('a', { class: 'rs-btn', href: '/transactions' }, 'See transactions'))]
 
 function donator() {
@@ -130,7 +130,7 @@ function donator() {
   const perks = t => [t.credits && `${t.credits.toLocaleString()} credits`, ...t.perks].filter(Boolean).join(' · ')
   return [
     card('Your tier', text(['Your tier: ', h('b', {}, tier ? tiers[tier - 1].name : 'none')]),
-      hint('Donator tiers are given by Ronovi staff. Each tier also has the perks of the tiers before it.'),
+      hint('Donator tiers are given by Rovix staff. Each tier also has the perks of the tiers before it.'),
       h('ul', { class: 'rs-tiers' }, tiers.map((t, i) => h('li', { class: i < tier ? 'has' : '' }, h('img', { src: `/brand/tiers/${t.slug}.png`, alt: '', width: 20, height: 20 }), h('b', {}, t.name), h('span', {}, perks(t)))))),
     card('Badges', hint('Choose which badges show on your profile.'), badges.length ? badges.map(b => toggle(b.name, b.shown, 'badge', { id: b.id })) : text('Your account has no badges yet.')),
     card('Owned usernames', hint('Only you can use these. Switch between them whenever you like.'),
@@ -186,7 +186,7 @@ const NOTICES = {
   canceled: ['Discord sign-in was canceled.', true],
   expired: ['That Discord sign-in expired. Try again.', true],
   failed: ["Discord didn't confirm your account. Try again.", true],
-  taken: ['That Discord account is already linked to another Ronovi account.', true],
+  taken: ['That Discord account is already linked to another Rovix account.', true],
   locked: ['Turn off Discord codes before changing your Discord account.', true],
 }
 

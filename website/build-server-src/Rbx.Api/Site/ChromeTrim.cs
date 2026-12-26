@@ -56,9 +56,9 @@ public static class ChromeTrim
         ("\"Label.EnterEmailCodeSanitizedEmail\":\"We want to make sure it's you. Enter the code we sent to your email:{lineBreak}{emailSanitized}.\"", "\"Label.EnterEmailCodeSanitizedEmail\":\"We want to make sure it's you. Enter the code we sent to your Discord:{lineBreak}{emailSanitized}.\""),
         ("\"Label.EnterEmailCodeSanitizedEmailU13\":\"We want to make sure it's you. Enter the code we sent to your parental recovery email:{lineBreak}{emailSanitized}.\"", "\"Label.EnterEmailCodeSanitizedEmailU13\":\"We want to make sure it's you. Enter the code we sent to your Discord:{lineBreak}{emailSanitized}.\""),
         ("\"Label.EmailMediaType\":\"Email\"", "\"Label.EmailMediaType\":\"Discord\""),
-        ("\"Label.RobloxSupport\":\"Roblox Support\"", "\"Label.RobloxSupport\":\"Ronovi Support\""),
-        ("Don't share your security codes with anyone. Roblox will never ask you for your codes.", "Don't share your security codes with anyone. Ronovi will never ask you for your codes."),
-        ("Don't share your backup codes with anyone. Roblox will never ask you for your codes.", "Don't share your backup codes with anyone. Ronovi will never ask you for your codes."),
+        ("\"Label.RobloxSupport\":\"Roblox Support\"", "\"Label.RobloxSupport\":\"Rovix Support\""),
+        ("Don't share your security codes with anyone. Roblox will never ask you for your codes.", "Don't share your security codes with anyone. Rovix will never ask you for your codes."),
+        ("Don't share your backup codes with anyone. Roblox will never ask you for your codes.", "Don't share your backup codes with anyone. Rovix will never ask you for your codes."),
         ("href=\"'.concat(\"https://www.roblox.com/info/2sv\",'\"", "href=\"'.concat(\"https://discord.gg/M2nr4J5VtQ\",'\""),
     };
 
@@ -72,28 +72,28 @@ public static class ChromeTrim
         ]),
         ("Authentication.AccountRecovery",
         [
-            ("Heading.RecoverAccount", "Recover your Ronovi account"),
-            ("Heading.RobloxAccountRecovery", "Ronovi account recovery"),
+            ("Heading.RecoverAccount", "Recover your Rovix account"),
+            ("Heading.RobloxAccountRecovery", "Rovix account recovery"),
             ("Label.UsernameEmailPhone", "Username/Discord"),
             ("Label.UsernameEmail", "Username/Discord"),
             ("Label.EnterYourUsernameEmailPhone", "Enter your username or Discord username"),
             ("Label.EmailPhone", "Discord username"),
             ("LabelEmail", "Discord"),
-            ("Description.EnterEmail", "Enter your Discord username to recover your Ronovi account"),
+            ("Description.EnterEmail", "Enter your Discord username to recover your Rovix account"),
             ("Description.EnterContactMethodAssociatedWithYourAccount", "Enter the Discord username linked to your account. We'll send the code to your Discord direct messages."),
-            ("Description.SendCodeContactMethodConfirmation", "We'll send a 6-digit verification code to your Discord direct messages if that Discord is linked to a Ronovi account."),
-            ("Description.EmailCodeSent", "If a Ronovi account is linked to this Discord, you'll receive a verification code. Check your Discord direct messages and message requests."),
+            ("Description.SendCodeContactMethodConfirmation", "We'll send a 6-digit verification code to your Discord direct messages if that Discord is linked to a Rovix account."),
+            ("Description.EmailCodeSent", "If a Rovix account is linked to this Discord, you'll receive a verification code. Check your Discord direct messages and message requests."),
             ("Description.EmailCodeSentForUser", "We just sent a 6-digit verification code to the Discord you provided, if it's linked to your account. Check your direct messages and message requests."),
             ("Message.Error.InvalidEmailOrPhone", "Invalid Discord username."),
             ("Message.Error.InvalidEmailOrPhoneOrRecoveryAccount", "Invalid Discord username."),
             ("Message.Error.InvalidEmail", "Invalid Discord username."),
-            ("Description.TrustedLocationResetPassword", "Hi {username}, you're accessing your account from a trusted location. Reset your password now to regain access to your Ronovi account."),
+            ("Description.TrustedLocationResetPassword", "Hi {username}, you're accessing your account from a trusted location. Reset your password now to regain access to your Rovix account."),
             ("Heading.PasskeyUpsellModalSubtitle", "Add a Discord login before resetting your password for a quick and secure sign-in."),
         ]),
         ("Authentication.ResetPassword",
         [
-            ("Heading.RecoverRobloxAccount", "Recover your Ronovi account"),
-            ("Description.EmailToRecoverAccount", "Enter your Discord username to recover your Ronovi account"),
+            ("Heading.RecoverRobloxAccount", "Recover your Rovix account"),
+            ("Description.EmailToRecoverAccount", "Enter your Discord username to recover your Rovix account"),
             ("MessageForgotPasswordSuccess", "Check your Discord direct messages for login instructions"),
             ("Message.EnterCodeSentToEmail", "Enter the code we just sent to your Discord."),
             ("MessageNoAccountsLinkedToEmail", "There are no accounts linked to this Discord"),
@@ -184,8 +184,8 @@ public static class ChromeTrim
                              
         if (text.Contains("\"Title.NoGpcDetected\""))
         {
-            text = text.Replace("\"Title.NoGpcDetected\":\"No opt out signal currently detected\"", "\"Title.NoGpcDetected\":\"Ronovi doesn't use your data\"");
-            text = text.Replace("\"Body.GpcMissingSettingIneligible\":\"You can use the Global Privacy Control (GPC) to opt-out of the sale and sharing of your personal information from your browser. No GPC signal is currently detected.{lineBreak}{lineBreak}{aTagStart}Learn more{aTagEnd} about Ronovi ads preferences.\"",
+            text = text.Replace("\"Title.NoGpcDetected\":\"No opt out signal currently detected\"", "\"Title.NoGpcDetected\":\"Rovix doesn't use your data\"");
+            text = text.Replace("\"Body.GpcMissingSettingIneligible\":\"You can use the Global Privacy Control (GPC) to opt-out of the sale and sharing of your personal information from your browser. No GPC signal is currently detected.{lineBreak}{lineBreak}{aTagStart}Learn more{aTagEnd} about Rovix ads preferences.\"",
                 "\"Body.GpcMissingSettingIneligible\":\"We don't sell or share your personal information and we don't use it for advertising, so there is nothing to opt out of.{lineBreak}{lineBreak}No action is needed.\"");
         }
         foreach (var (from, to) in TwoStep) if (Keep(to) && text.Contains(from)) text = text.Replace(from, to);
@@ -206,7 +206,7 @@ public static class ChromeTrim
     {
         ("\"Description.PasskeysUpsellDescription\":\"Log in with your fingerprint, face ID, or screen lock.\"", "\"Description.PasskeysUpsellDescription\":\"Log in with a code sent to your Discord direct messages.\""),
         ("\"Description.PasskeysSecurityWarning\":\"Passkeys are the most secure and easy way to log in to your Roblox account. For security, only set up passkeys on your personal devices.\"",
-         "\"Description.PasskeysSecurityWarning\":\"Discord logins let you sign in with a code the Ronovi bot sends to your Discord direct messages. Only add one if you control the linked Discord account.\""),
+         "\"Description.PasskeysSecurityWarning\":\"Discord logins let you sign in with a code the Rovix bot sends to your Discord direct messages. Only add one if you control the linked Discord account.\""),
         ("\"Description.PasskeyMayStillAppear\":\"Until you remove this passkey from your browser, device, or password manager, you may still see it as an sign-in option.\"",
          "\"Description.PasskeyMayStillAppear\":\"You can add a Discord login again at any time from Account info.\""),
         ("\"Description.CheckingPasskeyCompatibility\":\"Checking device compatibility for passkeys...\"", "\"Description.CheckingPasskeyCompatibility\":\"Checking your Discord link...\""),

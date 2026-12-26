@@ -23,7 +23,7 @@ public sealed class DesktopLoginChallengeController(IConfiguration config) : Con
     const string Page = """
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Verification - Ronovi</title>
+<title>Verification - Rovix</title>
 <link rel="stylesheet" href="/brand/desktop-captcha.css">
 <style>
 html,body{width:100%;height:100%;margin:0;background:#fff;color:#393b3d;font:16px/1.5 "Builder Sans",Arial,sans-serif}
@@ -37,7 +37,7 @@ h1{font-size:20px;line-height:28px;margin:0 0 20px;font-weight:700}
 </style>
 </head><body><main class="app-captcha-container"><div class="modal-dialog"><section class="modal-content" role="dialog" aria-labelledby="verification-title"><div class="modal-body">
 <button type="button" class="close" id="close-challenge" aria-label="Close verification">&#215;</button>
-<img class="ryzon-wordmark" src="/brand/wordmark.png" alt="Ronovi">
+<img class="ryzon-wordmark" src="/brand/wordmark.png" alt="Rovix">
 <h1 id="verification-title">Verification</h1>
 <div id="challenge" class="captchav2-funcaptcha-modal-body"></div><p id="status" role="status">Loading verification...</p>
 <input type="hidden" id="captcha-event-shown"><input type="hidden" id="captcha-event-token"><input type="hidden" id="captcha-event-provider">
@@ -69,7 +69,7 @@ h1{font-size:20px;line-height:28px;margin:0 0 20px;font-weight:700}
         if (hybrid && hybrid.Navigation && typeof hybrid.Navigation.navigateToFeature === 'function') {
           hybrid.Navigation.navigateToFeature({feature: 'CaptchaSuccess', captchaData: data});
         }
-        status.textContent = 'Verification complete. Return to the Ronovi app.';
+        status.textContent = 'Verification complete. Return to the Rovix app.';
       },
       'expired-callback': () => clearToken('Verification expired. Please try again.'),
       'error-callback': () => clearToken('Verification could not load. Please try again.')
@@ -78,7 +78,7 @@ h1{font-size:20px;line-height:28px;margin:0 0 20px;font-weight:700}
     status.textContent = 'Complete the verification above.';
   };
   if (!config.configured) {
-    status.textContent = 'Login verification is unavailable. Please contact the Ronovi site administrator.';
+    status.textContent = 'Login verification is unavailable. Please contact the Rovix site administrator.';
     return;
   }
   const script = document.createElement('script');

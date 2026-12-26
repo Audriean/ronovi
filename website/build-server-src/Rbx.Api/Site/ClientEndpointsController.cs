@@ -232,12 +232,12 @@ public class ClientEndpointsController(AppDb db, IServiceProvider sp, IConfigura
             activity = new
             {
                 type = 0,
-                details = exp?.Name ?? "Ronovi",
+                details = exp?.Name ?? "Rovix",
                 state = config["Presence:State"] ?? "Playing on the 2026 client",
                 timestamps = new { start = DateTimeOffset.UtcNow.ToUnixTimeSeconds() },
                 assets = new
                 {
-                    large_image = Abs(PlatformController.DefaultGameIcon), large_text = exp?.Name ?? "Ronovi",
+                    large_image = Abs(PlatformController.DefaultGameIcon), large_text = exp?.Name ?? "Rovix",
                     small_image = Abs(avatar), small_text = me.Username,
                 },
                 buttons,

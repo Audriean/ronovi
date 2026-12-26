@@ -147,7 +147,7 @@ const operations = {
     await confirmPassword(user, body.password)
     const key = security.newKey()
     setups.set(user.id, { method: 'app', key, expires: Date.now() + 10 * 60 * 1000 })
-    return { key, link: `otpauth://totp/Ronovi:${encodeURIComponent(user.username)}?secret=${key}&issuer=Ronovi` }
+    return { key, link: `otpauth://totp/Rovix:${encodeURIComponent(user.username)}?secret=${key}&issuer=Rovix` }
   },
   'two-step/app/confirm'(context) {
     const { user, body } = context, { key } = takeSetup(user, 'app')

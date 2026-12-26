@@ -53,7 +53,7 @@ public class DiscordDmCodes(AppDb db, DiscordDm dm, TimeProvider clock) : Contro
 
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         var what = purpose == "two-step" ? "two-step verification" : "passwordless sign-in";
-        var ok = await dm.Send(discordId, "Your Ronovi code",
+        var ok = await dm.Send(discordId, "Your Rovix code",
             $"**{code}**\n\nUse it to finish {what}. It expires in 10 minutes. If you did not ask for this, ignore it and do not share it with anyone.");
         if (!ok) throw ApiException.BadRequest(5, "Could not send the DM. Allow direct messages from server members and try again.");
         Codes[Key(me.Id, purpose)] = new Entry(Hash(me.Id, purpose, code), now.AddMinutes(10), now);

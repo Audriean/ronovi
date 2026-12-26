@@ -105,7 +105,7 @@ public class AccountRecoveryController(AppDb db, DiscordDm dm, TimeProvider cloc
         var now = Now;
         if (s.Sent is { } last && now - last < TimeSpan.FromSeconds(30) || s.Sends >= 5) throw new ApiException(429, 4, "Too many requests.");
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-        if (!await dm.Send(discord, "Your Ronovi account recovery code", $"**{code}**\n\nEnter it to reset your password. It expires in 15 minutes. If you did not ask for this, ignore it and do not share the code with anyone."))
+        if (!await dm.Send(discord, "Your Rovix account recovery code", $"**{code}**\n\nEnter it to reset your password. It expires in 15 minutes. If you did not ask for this, ignore it and do not share the code with anyone."))
             throw ApiException.BadRequest(1, "Unknown error.");
         s.CodeHash = Hash(code); s.CodeExpires = now.AddMinutes(15); s.Sent = now; s.Sends++; s.Tries = 0;
     }

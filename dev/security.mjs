@@ -73,7 +73,7 @@ export async function sendCode(user, purpose, use) {
   sends.set(user.id, [...recent, now])
   const code = String(randomInt(1e6)).padStart(6, '0')
   sentCodes.set(key, { hash: hashToken(code), sentAt: now, expires: now + 10 * MINUTE, tries: 0 })
-  if (await sendDm(user.discordId, `Your Ronovi code is **${code}**. Use it to ${use}. It expires in 10 minutes. If you didn't ask for this, change your password.`)) return
+  if (await sendDm(user.discordId, `Your Rovix code is **${code}**. Use it to ${use}. It expires in 10 minutes. If you didn't ask for this, change your password.`)) return
   sentCodes.delete(key)
   throw new ApiError(502, "Couldn't message you on Discord. Allow direct messages from server members, or log in with Discord instead.")
 }

@@ -83,7 +83,7 @@ public sealed class MaintenanceMode
         ctx.Response.Headers.CacheControl = "no-store";
         var api = path.StartsWithSegments("/_h") || path.StartsWithSegments("/v1") || path.StartsWithSegments("/v2")
             || !(HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method));
-        if (api) await ctx.Response.WriteAsJsonAsync(new { errors = new[] { new { code = 0, message = "Ronovi is down for maintenance. Please try again later." } } });
+        if (api) await ctx.Response.WriteAsJsonAsync(new { errors = new[] { new { code = 0, message = "Rovix is down for maintenance. Please try again later." } } });
         else { ctx.Response.ContentType = "text/html; charset=utf-8"; await ctx.Response.WriteAsync(Page(app.Configuration)); }
     });
 }

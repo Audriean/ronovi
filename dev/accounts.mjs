@@ -120,7 +120,7 @@ export async function createUser({ username, password, birthday, isStaff = false
     return Number(run(`INSERT INTO users (username, displayName, passwordHash, birthday, isStaff, discordId, discordName, createdAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, username, username, passwordHash, birthday, Number(isStaff), account?.id ?? null, account?.name ?? null, Date.now()).lastInsertRowid)
   } catch (err) {
-    if (/users\.discordId/.test(err.message)) throw new ApiError(400, 'This Discord account is already linked to a Ronovi account.', 11)
+    if (/users\.discordId/.test(err.message)) throw new ApiError(400, 'This Discord account is already linked to a Rovix account.', 11)
     if (/users\.username/.test(err.message)) throw new ApiError(400, 'Username already taken.', 6)
     throw err
   }

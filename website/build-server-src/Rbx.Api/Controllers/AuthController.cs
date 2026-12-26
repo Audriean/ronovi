@@ -64,9 +64,9 @@ public partial class AuthController(AppDb db, SessionService sessions, IPassword
         var now = clock.GetUtcNow().UtcDateTime;
         var testSite = Site.TestSites.IsTestSite(HttpContext.RequestServices.GetRequiredService<IConfiguration>());
         var discord = testSite ? null : Site.DiscordToken.Read(HttpContext.RequestServices.GetRequiredService<IConfiguration>(), HttpContext);
-        if (!testSite && discord is not { Tester: true }) throw ApiException.BadRequest(10, "Sign-ups are limited to members with the Tester role in the Ronovi Discord. Verify with Discord first.");
+        if (!testSite && discord is not { Tester: true }) throw ApiException.BadRequest(10, "Sign-ups are limited to members with the Tester role in the Rovix Discord. Verify with Discord first.");
         if (await db.Users.AnyAsync(u => u.Username == req.Username)) throw ApiException.BadRequest(6, "Username already taken.");
-        if (discord is not null && await db.Database.SqlQuery<int>($"""SELECT 1 AS "Value" FROM economy_accounts WHERE "DiscordId" = {discord.DiscordId}""").AnyAsync()) throw ApiException.BadRequest(11, "This Discord account is already linked to a Ronovi account.");
+        if (discord is not null && await db.Database.SqlQuery<int>($"""SELECT 1 AS "Value" FROM economy_accounts WHERE "DiscordId" = {discord.DiscordId}""").AnyAsync()) throw ApiException.BadRequest(11, "This Discord account is already linked to a Rovix account.");
 
         await using var signupTransaction = await db.Database.BeginTransactionAsync();
         var user = new User { Username = req.Username, DisplayName = req.Username, Birthdate = birth, IsUnder13 = AgeOn(birth, today) < 13 };

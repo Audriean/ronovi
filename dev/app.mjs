@@ -59,14 +59,14 @@ const types = {
 const escapeHtml = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 
 async function capturePage(origin, name, user, pageId, notReady = false) {
-  const fields = { USERID: user.id, USERNAME: user.username, DISPLAYNAME: user.displayName, PAGEID: pageId, UNIVERSEID: pageId, PAGENAME: 'Ronovi' }
+  const fields = { USERID: user.id, USERNAME: user.username, DISPLAYNAME: user.displayName, PAGEID: pageId, UNIVERSEID: pageId, PAGENAME: 'Rovix' }
   const fill = text => text.replace(/\[\[RBX:([A-Z]+)\]\]/g, (token, key) => key in fields ? escapeHtml(String(fields[key])) : token)
   const [raw, manifest] = await Promise.all([
     files.capture(`${name}/page.html`),
     files.capture('manifest.json').then(JSON.parse),
   ])
   const subject = name === 'profile' ? get('SELECT username FROM users WHERE id = ?', Number(pageId)) : null
-  const title = notReady ? 'Ronovi' : (manifest[name]?.title ?? 'Ronovi').replace('[[RBX:USERNAME]]', () => escapeHtml(subject?.username ?? user.username))
+  const title = notReady ? 'Rovix' : (manifest[name]?.title ?? 'Rovix').replace('[[RBX:USERNAME]]', () => escapeHtml(subject?.username ?? user.username))
   const html = rewrite(raw, origin)
     .replace('data-profile-id="[[RBX:USERID]]"', () => `data-profile-id="${pageId}"`)
     .replace(/<script\b[^>]*\bsrc=["'][^"']*(?:px-cloud\.net|googletagmanager\.com)[^"']*["'][^>]*>\s*<\/script>/gi, '')
@@ -108,7 +108,7 @@ async function authPage() {
 async function indexPage() {
   const names = Object.keys(JSON.parse(await files.capture('manifest.json')))
   const links = names.map(n => `<li><a href="/_preview/${encodeURIComponent(n)}">${escapeHtml(n)}</a></li>`).join('')
-  return `<!doctype html><meta charset="utf-8"><title>Ronovi preview</title><h1>Captured pages</h1><ul>${links}</ul>`
+  return `<!doctype html><meta charset="utf-8"><title>Rovix preview</title><h1>Captured pages</h1><ul>${links}</ul>`
 }
 
 function send(res, status, type, body, headers = {}) {

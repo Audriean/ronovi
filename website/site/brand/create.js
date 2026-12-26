@@ -15,8 +15,8 @@
       rail.querySelectorAll('a[href]').forEach(function (a) {
         var path; try { path = new URL(a.href, location.href).pathname; } catch (e) { return; }
         var label = (a.textContent || a.getAttribute('aria-label') || '').trim();
-        if (label === 'Creator' || label === 'Ronovi') return;
-        if (/^(Roblox|Roblox Website)$/.test(label)) { a.textContent = 'Ronovi'; a.href = location.origin.replace('//create.', '//') + '/'; return; }
+        if (label === 'Creator' || label === 'Rovix') return;
+        if (/^(Roblox|Roblox Website)$/.test(label)) { a.textContent = 'Rovix'; a.href = location.origin.replace('//create.', '//') + '/'; return; }
         if (!/^\/dashboard\/(creations|analytics|collaboration|groups?)(\/|$)/.test(path)) a.hidden = true;
       });
       rail.querySelectorAll('button').forEach(function (b) {

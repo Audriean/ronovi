@@ -18,11 +18,11 @@
     gate.className = 'ryzon-gate';
     gate.innerHTML = '<div class="ryzon-gate-card" role="dialog" aria-modal="true" aria-labelledby="ryzon-gate-title">'
       + '<h2 id="ryzon-gate-title">A quick heads-up</h2>'
-      + '<p>Ronovi is a fan-built project and has no affiliation with, endorsement from, or connection to Roblox Corporation.</p>'
+      + '<p>Rovix is a fan-built project and has no affiliation with, endorsement from, or connection to Roblox Corporation.</p>'
       + '<p>Use a password you have not used anywhere else, and do not enter your Roblox password or private details such as your real name, address or school.</p>'
       + '<p>Roblox and related names and logos are trademarks of Roblox Corporation.</p>'
       + '<label class="ryzon-gate-opt"><input type="checkbox" data-gate-private checked><span>I will keep private details to myself and use a unique password</span></label>'
-      + '<label class="ryzon-gate-opt"><input type="checkbox" data-gate-unofficial><span>I understand Ronovi is unofficial and unaffiliated with Roblox</span></label>'
+      + '<label class="ryzon-gate-opt"><input type="checkbox" data-gate-unofficial><span>I understand Rovix is unofficial and unaffiliated with Roblox</span></label>'
       + '<button class="ryzon-gate-accept loading" type="button" aria-disabled="true">'
       + '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 20 20" fill="none">'
       + '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="38 12"/>'
@@ -79,7 +79,7 @@
     let state;
     async function claimPlus() {
       const result = await request('/v1/economy/plus/claim', {});
-      dialog('Plus reward claimed', `${result.amount.toLocaleString()} Ronovi currency has been added to your account.`);
+      dialog('Plus reward claimed', `${result.amount.toLocaleString()} Rovix currency has been added to your account.`);
     }
     async function load() {
       state = await request('/v1/economy/status').catch(() => null);
@@ -97,7 +97,7 @@
       const tile = event.target.closest(TILE);
       if (!tile || !event.target.closest('button,a')) return;
       event.preventDefault(); event.stopPropagation();
-      if (tile.textContent.includes('Boost Plus') && !state?.booster) { dialog('Boost Plus', 'Boost the Ronovi Discord server, then use /refresh to verify your boost.'); return; }
+      if (tile.textContent.includes('Boost Plus') && !state?.booster) { dialog('Boost Plus', 'Boost the Rovix Discord server, then use /refresh to verify your boost.'); return; }
       if (!isPlus) { location.assign('/plus'); return; }
       claimPlus().catch(error => dialog('Plus membership', error.message));
     }, true);
@@ -116,7 +116,7 @@
       });
       document.querySelectorAll('[data-testid^="plus-bundle-card-"] span').forEach(n => {
         const t = n.textContent.trim();
-        if (!n.children.length && t === 'Plus 150') n.textContent = 'Ronovi Plus';
+        if (!n.children.length && t === 'Plus 150') n.textContent = 'Rovix Plus';
         if (!n.children.length && t === 'Plus 2000') n.textContent = 'Boost Plus';
       });
       document.querySelectorAll('h1 > span').forEach(n => {
@@ -135,7 +135,7 @@
     fetch('/brand/flags.json').then(r => r.json()).catch(() => ({})).then(flags => {
       const mark = () => document.querySelectorAll(TILE).forEach(tile => {
         if (tile.querySelector('.rz-boost, .rz-plus-mark')) return;
-        const title = [...tile.querySelectorAll('*')].find(n => !n.children.length && /^(Boost|Ronovi) Plus$/.test(n.textContent.trim()));
+        const title = [...tile.querySelectorAll('*')].find(n => !n.children.length && /^(Boost|Rovix) Plus$/.test(n.textContent.trim()));
         if (!title) return;
         const icon = document.createElement('i'); icon.setAttribute('aria-hidden', 'true');
         if (title.textContent.trim() === 'Boost Plus') {

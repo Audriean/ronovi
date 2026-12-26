@@ -95,7 +95,7 @@ public class TwoStepController(AppDb db, DiscordDm dm, TimeProvider clock) : Con
         var discord = await db.EconomyAccounts.AsNoTracking().Where(a => a.UserId == c.UserId).Select(a => a.DiscordId).FirstOrDefaultAsync()
             ?? throw ApiException.BadRequest(2, "No Discord account is linked.");
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-        if (!await dm.Send(discord, "Your Ronovi sign-in code", $"**{code}**\n\nEnter it to finish signing in. It expires in 10 minutes. If this was not you, change your password and do not share the code with anyone.")) throw ApiException.BadRequest(5, "Could not send the code to Discord.");
+        if (!await dm.Send(discord, "Your Rovix sign-in code", $"**{code}**\n\nEnter it to finish signing in. It expires in 10 minutes. If this was not you, change your password and do not share the code with anyone.")) throw ApiException.BadRequest(5, "Could not send the code to Discord.");
         c.SetCode(code, now);
     }
 
@@ -140,7 +140,7 @@ public class TwoStepController(AppDb db, DiscordDm dm, TimeProvider clock) : Con
         await Ensure();
                                                                                                                    
         var discord = await DiscordOf(userId) ?? throw ApiException.BadRequest(2, "Link your Discord account first (Settings > Connections).");
-        if (!await dm.Send(discord, "Two-step verification is on", "Ronovi will DM you a code when you sign in. If you did not turn this on, change your password now.")) throw ApiException.BadRequest(5, "Ronovi could not message your Discord. Allow direct messages from server members, then try again.");
+        if (!await dm.Send(discord, "Two-step verification is on", "Rovix will DM you a code when you sign in. If you did not turn this on, change your password now.")) throw ApiException.BadRequest(5, "Rovix could not message your Discord. Allow direct messages from server members, then try again.");
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO two_step_configs (\"UserId\") VALUES ({userId}) ON CONFLICT DO NOTHING");
         return new { };
     }

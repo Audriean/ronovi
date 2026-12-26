@@ -1,4 +1,4 @@
-﻿// Ronovi Value: menus, tabs, tables, charts, the search box, a player's inventory, compare and the trade calculator.
+﻿// Rovix Value: menus, tabs, tables, charts, the search box, a player's inventory, compare and the trade calculator.
 (() => {
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -116,7 +116,7 @@
   });
 
   const once = f => { let p; return () => p ??= f().catch(e => { p = null; throw e; }); };
-  const load = (path, what) => fetch(base + path).then(r => { if (!r.ok) throw new Error(r.status === 503 ? 'Ronovi Value is still starting; try again in a minute.' : `Could not load ${what}.`); return r.json(); });
+  const load = (path, what) => fetch(base + path).then(r => { if (!r.ok) throw new Error(r.status === 503 ? 'Rovix Value is still starting; try again in a minute.' : `Could not load ${what}.`); return r.json(); });
   const items = once(() => load('/api/items', 'items').then(j => Object.entries(j.items).map(([id, a]) => ({ id: +id, name: a[0], type: a[1], u: a[2] === 2, rap: a[3], value: a[4], worth: a[4] ?? a[3], known: a[4] != null || a[3] > 0 })).sort((a, b) => b.worth - a.worth || a.id - b.id)));
   const players = once(() => load('/api/players', 'players').then(j => j.players));
   const find = (all, q) => { q = q.trim().toLowerCase(); return q ? all.filter(i => i.name.toLowerCase().includes(q) || i.displayName?.toLowerCase().includes(q) || String(i.id) === q) : all; };
@@ -211,7 +211,7 @@
     for (const [k, s] of Object.entries(sides)) { s.ids = (p.get(k) || '').split(',').map(Number).filter(id => byId.has(id)).slice(0, maxItems); s.robux = Math.max(0, parseInt(p.get(k + 'R'), 10) || 0); }
     render(); list();
     q.addEventListener('input', later(() => { page = 1; list(); })); type.addEventListener('change', () => { page = 1; list(); });
-    grid.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; if (sides[now].ids.length >= maxItems) { verdict.textContent = `That side is full: Ronovi trades allow ${maxItems} items per side.`; return; } sides[now].ids.push(+b.dataset.id); render(); });
+    grid.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; if (sides[now].ids.length >= maxItems) { verdict.textContent = `That side is full: Rovix trades allow ${maxItems} items per side.`; return; } sides[now].ids.push(+b.dataset.id); render(); });
     for (const [k, s] of Object.entries(sides)) {
       boxOf(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n) s.ids.splice(+b.dataset.n, 1); now = k; render(); });
       $('.robux input', boxOf(k)).addEventListener('input', e => { s.robux = Math.max(0, Math.min(1e12, parseInt(e.target.value, 10) || 0)); render(); });

@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { secret } from './db.mjs'
 
+// Discord's API turns away requests without this, and Cloudflare Workers send no User-Agent of their own.
+export const discordAgent = { 'User-Agent': 'DiscordBot (https://discord.com, 1.0)' }
+
 export class ApiError extends Error {
   constructor(status, message, code = 0, headers = {}) {
     super(message)

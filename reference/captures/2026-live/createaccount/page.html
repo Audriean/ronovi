@@ -106,7 +106,7 @@
           <a id="tab-signup" href="/?mode=signup">Sign up</a>
         </nav>
         <h1 id="title">Good to see you</h1>
-        <p class="sub" id="sub">Log in with your Ronovi account.</p>
+        <p class="sub" id="sub">Log in with your Rovix account.</p>
         <form id="form" novalidate>
           <div class="field">
             <label for="username">Username</label>
@@ -179,7 +179,7 @@
     $(s ? 'tab-login' : 'tab-signup').removeAttribute('aria-current');
     document.title = s ? 'Sign up' : 'Log in';
     $('title').textContent = s ? 'Make an account' : 'Good to see you';
-    $('sub').textContent = s ? 'It takes a few seconds. No email needed.' : 'Log in with your Ronovi account.';
+    $('sub').textContent = s ? 'It takes a few seconds. No email needed.' : 'Log in with your Rovix account.';
     $('submit-label').textContent = s ? 'Create account' : 'Log in';
     $('password').placeholder = s ? '8 characters or more' : '';
     $('password').autocomplete = s ? 'new-password' : 'current-password';

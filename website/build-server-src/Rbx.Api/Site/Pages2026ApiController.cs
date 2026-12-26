@@ -311,7 +311,7 @@ public class Pages2026ApiController(AppDb db) : ControllerBase
         {
             object agent = r.CounterpartyGroupId is { } g ? new { id = g, type = "Group", name = groups.GetValueOrDefault(g, "") }
                 : r.CounterpartyUserId is { } u ? new { id = u, type = "User", name = users.GetValueOrDefault(u, "") }
-                : new { id = 0L, type = "User", name = "Ronovi" }; // user 1 is a real account here, unlike Roblox
+                : new { id = 0L, type = "User", name = "Rovix" }; // user 1 is a real account here, unlike Roblox
             object details = items.TryGetValue(r.Description, out var c)
                 ? new { id = c.Id, name = c.Name, type = c.ItemType == ItemType.Bundle ? "Bundle" : "Asset" }
                 : new { name = r.Description }; // no id: the bundle renders a falsy id as a literal "0"

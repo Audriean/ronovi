@@ -102,7 +102,7 @@ public class ClientAuthController(AppDb db, TimeProvider clock, IConfiguration c
         if (e is null || e.Status is not ("Created" or "UserLinked")) throw ApiException.BadRequest(1, "Code is invalid.");
         var name = (await db.Users.FindAsync(me.Id))?.Username;
         e.UserId = me.Id; e.AccountName = name; e.Status = "UserLinked";
-        return new { status = e.Status, deviceInfo = "Ronovi", location = (string?)null, mapImagePath = (string?)null, expirationTime = e.Expires };
+        return new { status = e.Status, deviceInfo = "Rovix", location = (string?)null, mapImagePath = (string?)null, expirationTime = e.Expires };
     }
 
     [HttpPost("/_h/apis/auth-token-service/v1/login/validateCode")]

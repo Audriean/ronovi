@@ -74,7 +74,7 @@ public class DiscordLookupController(AppDb db, IConfiguration cfg, IHttpClientFa
         var q = db.Users.AsNoTracking();
         var user = userId is { } id ? await q.FirstOrDefaultAsync(u => u.Id == id)
             : await q.FirstOrDefaultAsync(u => u.Username.ToLower() == name!.ToLower()) ?? await q.FirstOrDefaultAsync(u => u.DisplayName.ToLower() == name!.ToLower());
-        if (user is null) return NotFound(new { found = false, message = "No Ronovi user with that name." });
+        if (user is null) return NotFound(new { found = false, message = "No Rovix user with that name." });
 
         var now = DateTime.UtcNow;
         var friends = await db.Friendships.CountAsync(f => f.UserA == user.Id || f.UserB == user.Id);
@@ -146,7 +146,7 @@ public class DiscordLookupController(AppDb db, IConfiguration cfg, IHttpClientFa
         if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("https://discord.com/api/webhooks/", StringComparison.Ordinal)) return false;
         try
         {
-            var body = new JsonObject { ["username"] = "Ronovi", ["embeds"] = new JsonArray(embed.DeepClone()), ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } };
+            var body = new JsonObject { ["username"] = "Rovix", ["embeds"] = new JsonArray(embed.DeepClone()), ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } };
 
             byte[]? headshot = null;
             string headshotType = "image/png";

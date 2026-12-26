@@ -178,7 +178,7 @@ public class CreatorHubApiController(AppDb db) : ControllerBase
     record Leaf(string Id, string Key, string Name, int[] Types);
     record Branch(string Id, string Key, string Name, Leaf[] Children);
 
-    static Leaf L(string id, string name, params int[] types) => new("Ronovi" + id, id.ToLowerInvariant(), name, types);
+    static Leaf L(string id, string name, params int[] types) => new("Rovix" + id, id.ToLowerInvariant(), name, types);
 
     static readonly Branch[] Taxonomy =
     [

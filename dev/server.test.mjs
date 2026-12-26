@@ -23,7 +23,7 @@ before(async () => {
       for await (const chunk of req) text += chunk
       const form = new URLSearchParams(text)
       const proof = createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url')
-      res.writeHead(challenges.get(form.get('code')) === proof ? 200 : 400)
+      res.writeHead(challenges.get(form.get('code')) === proof && /^DiscordBot \(/.test(req.headers['user-agent']) ? 200 : 400)
       return res.end(JSON.stringify({ access_token: 'token' }))
     }
     if (req.url.endsWith('/messages')) {
@@ -41,7 +41,7 @@ before(async () => {
     : [path.join(import.meta.dirname, 'preview.mjs')]
   server = spawn(process.execPath, command, { cwd: root, env: { ...process.env, PORT, RONOVI_DATA: data, ...settings }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((done, fail) => {
-    server.stdout.on('data', chunk => /Ronovi: http|Ready on/.test(String(chunk)) && done())
+    server.stdout.on('data', chunk => /Rovix: http|Ready on/.test(String(chunk)) && done())
     server.on('exit', code => fail(new Error(`server exited with ${code}`)))
   })
 })
@@ -96,7 +96,7 @@ async function player(name, discordId) {
 async function owner() {
   const password = worker ? ownerPassword : readFileSync(path.join(data, 'first-login.txt'), 'utf8').match(/Password: (.+)/)[1]
   const browser = new Browser()
-  assert.equal((await browser.post('/v2/login', { ctype: 'Username', cvalue: 'ronovi', password })).status, 200)
+  assert.equal((await browser.post('/v2/login', { ctype: 'Username', cvalue: 'rovix', password })).status, 200)
   return browser
 }
 

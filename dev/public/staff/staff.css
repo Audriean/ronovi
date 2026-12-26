@@ -10,7 +10,7 @@
   --line: #303036;
   --text: #f2f2f3;
   --soft: #aaaab2;
-  --blue: #335fff;
+  --blue: #fecabb;
   --good: #63c98f;
   --bad: #ff8a8a;
   font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
@@ -48,7 +48,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 28px 24px 56px; }
 
 .btn { min-height: 34px; padding: 0 14px; border: 0; border-radius: 4px; background: var(--control); font-weight: 600; white-space: nowrap; }
 .btn:hover { background: var(--hover); }
-.btn.primary { background: var(--blue); color: #fff; }
+.btn.primary { background: var(--blue); color: #351b16; }
 .btn.primary:hover { background: #2850e6; }
 .btn:disabled { opacity: .55; cursor: default; }
 .icon-btn { display: grid; place-items: center; width: 34px; height: 34px; border: 0; background: none; color: var(--soft); }
@@ -83,7 +83,7 @@ input, select { width: 100%; min-height: 36px; padding: 6px 10px; border: 1px so
 .state { color: var(--soft); font-size: 13px; font-weight: 600; }
 .state.good { color: var(--good); }
 .state.bad { color: var(--bad); }
-.state.blue { color: #9db2ff; }
+.state.blue { color: var(--blue); }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

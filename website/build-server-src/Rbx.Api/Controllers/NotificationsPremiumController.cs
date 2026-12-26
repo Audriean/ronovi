@@ -74,12 +74,12 @@ public class NotificationsController(AppDb db) : ControllerBase
         foreach (var r in rows.Where(r => r.Category == NotificationCategory.PrivateMessageReceived))
             cards.Add((r.CreatedAt, Native(r.Id, r.Category, r.CreatedAt, r.InteractedAt != null, 1, [new Dictionary<string, object?>
             {
-                ["AuthorUserId"] = r.Actor?.Id ?? 1, ["AuthorUserName"] = r.Actor?.Username ?? "Ronovi", ["AuthorDisplayName"] = r.Actor?.DisplayName ?? "Ronovi", ["MessageId"] = r.Amount ?? 0, ["BodyPreview"] = r.Detail,
+                ["AuthorUserId"] = r.Actor?.Id ?? 1, ["AuthorUserName"] = r.Actor?.Username ?? "Rovix", ["AuthorDisplayName"] = r.Actor?.DisplayName ?? "Rovix", ["MessageId"] = r.Amount ?? 0, ["BodyPreview"] = r.Detail,
             }])));
         foreach (var r in rows.Where(r => r.Category is NotificationCategory.GroupJoinRequestReceived or NotificationCategory.ItemSold
                      or NotificationCategory.PremiumStarted or NotificationCategory.PremiumStipend or NotificationCategory.PremiumExpired))
         {
-            var name = r.Actor?.DisplayName ?? "Ronovi";
+            var name = r.Actor?.DisplayName ?? "Rovix";
             var text = r.Category switch
             {
                 NotificationCategory.GroupJoinRequestReceived => $"{name} requested to join {r.Group}.",

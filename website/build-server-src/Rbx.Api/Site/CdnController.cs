@@ -113,7 +113,7 @@ public class CdnController(IHttpClientFactory http, IConfiguration cfg, ILogger<
                 log.LogWarning("cdn cache is full; serving {H}/{P} without storing it", h, path);
                 Response.Headers.CacheControl = "no-cache";
                 return SiteRewrite.IsText(type)
-                    ? Content(ChromeTrim.Apply(SiteRewrite.LatePatches(Encoding.UTF8.GetString(bytes).Replace("New on Roblox", "New on Ronovi")), type), type)
+                    ? Content(ChromeTrim.Apply(SiteRewrite.LatePatches(Encoding.UTF8.GetString(bytes).Replace("New on Roblox", "New on Rovix")), type), type)
                     : File(bytes, type);
             }
             await System.IO.File.WriteAllBytesAsync(body + ".tmp", bytes); System.IO.File.Move(body + ".tmp", body, true);
@@ -124,7 +124,7 @@ public class CdnController(IHttpClientFactory http, IConfiguration cfg, ILogger<
         if (SiteRewrite.IsText(ctype))
         {
             var (bytes, etag) = TextFileCache.Get(body, "cdn|" + ctype,
-                cached => ChromeTrim.Apply(SiteRewrite.LatePatches(cached.Replace("New on Roblox", "New on Ronovi")), ctype));
+                cached => ChromeTrim.Apply(SiteRewrite.LatePatches(cached.Replace("New on Roblox", "New on Rovix")), ctype));
             var sent = TextFileCache.Send(this, bytes, etag, ctype, pinned);
             if (!pinned) Response.Headers.CacheControl = "public, max-age=60, stale-while-revalidate=600";
             return sent;

@@ -72,16 +72,17 @@ public static class AuthPage
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Log in · Ronovi</title>
+<title>Log in · Rovix</title>
 <link rel="icon" href="/brand/favicon.png">
 <link rel="preload" href="/brand/fonts/BuilderSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/cdn/css/d6aa98dfd1ba8892105715594e7cf0cf691b3988dce84a992a7b32e486c46f87-Builder.css">
 <link rel="stylesheet" href="/cdn/css/e1fd6307af4f760271d32305a4ceb11e1c38ebe1aee501edcacb46437f9f7099-FoundationCss.css">
 <style>
 *{box-sizing:border-box}
+html body{--color-surface-0:#21100d;--color-action-emphasis-background:#fecabb;--color-action-emphasis-foreground:#351b16}
 html,body{margin:0;min-height:100%;background:var(--color-surface-0);color:var(--color-content-default)}
 body{font-family:"Builder Sans",Arial,sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:40px 20px;position:relative}
-.backdrop{position:fixed;inset:0;z-index:0;overflow:hidden;background:#121215;pointer-events:none;user-select:none}
+.backdrop{position:fixed;inset:0;z-index:0;overflow:hidden;background:#351b16;pointer-events:none;user-select:none}
 main,footer{position:relative;z-index:1}
 .bi{width:24px;height:24px;flex:none;display:inline-block;background:currentColor;mask:var(--icon) center/contain no-repeat}
 .bi[data-icon="eye"]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
@@ -165,8 +166,8 @@ body.test-site .ryzon-discord-verify{display:none!important}
 <body>
 <div class="backdrop" aria-hidden="true" oncontextmenu="return false"></div>
 <main aria-labelledby="heading">
-<div class="brand"><img src="/brand/wordmark.png" alt="Ronovi"></div>
-<h1 id="heading" class="text-heading-medium">Log in to Ronovi</h1>
+<div class="brand"><img src="/brand/wordmark.png" alt="Rovix"></div>
+<h1 id="heading" class="text-heading-medium">Log in to Rovix</h1>
 <p id="notice" class="message text-body-medium" role="status"></p>
 <section id="accounts" class="accounts" aria-labelledby="accounts-label" hidden>
 <p id="accounts-label" class="label text-title-medium">Switch accounts</p>
@@ -204,7 +205,7 @@ body.test-site .ryzon-discord-verify{display:none!important}
 <p class="switch text-body-medium" id="switch-login-row">Don't have an account? <a id="tab-signup" href="/?mode=signup">Sign up</a></p>
 <noscript><p class="text-body-medium">Enable JavaScript to log in or sign up.</p></noscript>
 </main>
-<footer class="text-caption-medium">©2026 Ronovi LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.</footer>
+<footer class="text-caption-medium">©2026 Rovix LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.</footer>
 <script>
 (() => {
   'use strict';
@@ -248,8 +249,8 @@ body.test-site .ryzon-discord-verify{display:none!important}
     const current = new URLSearchParams(location.search);
     signup = current.get('mode') === 'signup' || (!current.has('mode') && current.get('discord') === 'verified');
     document.body.classList.toggle('signup', signup);
-    $('heading').textContent = signup ? 'Create your Ronovi account' : 'Log in to Ronovi';
-    document.title = (signup ? 'Sign up' : 'Log in') + ' · Ronovi';
+    $('heading').textContent = signup ? 'Create your Rovix account' : 'Log in to Rovix';
+    document.title = (signup ? 'Sign up' : 'Log in') + ' · Rovix';
     $('submit').textContent = signup ? 'Sign up' : 'Log in';
     $('birthday-field').hidden = !signup;
     $('birthday').disabled = !signup;
@@ -259,7 +260,7 @@ body.test-site .ryzon-discord-verify{display:none!important}
     $('password').minLength = signup ? 8 : 1;
     $('username').maxLength = signup ? 20 : 50;
     say('error', '');
-    say('notice', config.testSite ? 'This is the test site ' + config.testSite + '. Its accounts are separate from Ronovi\'s.' : signup ? 'Verify with Discord before signing up. A Tester role is required.' : '', 'circle-i');
+    say('notice', config.testSite ? 'This is the test site ' + config.testSite + '. Its accounts are separate from Rovix\'s.' : signup ? 'Verify with Discord before signing up. A Tester role is required.' : '', 'circle-i');
     for (const name of ['login', 'signup']) {
       const link = $('tab-' + name);
       const url = new URL(location.href); url.searchParams.set('mode', name);

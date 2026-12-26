@@ -111,8 +111,8 @@ public class EconomyController(AppDb db, IConfiguration cfg, Notifications.Notif
         m.Tier = tier; m.StartedAt = a.PlusPeriodStart.Value; m.CurrentPeriodStart = a.PlusPeriodStart.Value;
         m.ExpiresAt = a.PlusPeriodStart.Value.AddMonths(1); m.LastStipendPeriodStart = a.PlusPeriodStart; m.RenewalEnabled = false;
         await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Robux, u => u.Robux + amount));
-        db.Transactions.Add(new Transaction { UserId = id, Kind = TransactionKind.PremiumStipend, Amount = amount, Description = tier == 2000 ? "Boost Plus monthly reward" : "Ronovi Plus monthly reward" });
-        MessagesController.Send(db, id, "Your Plus reward", $"You received {amount:N0} Ronovi currency. Your next monthly claim is available {m.ExpiresAt:yyyy-MM-dd} UTC.");
+        db.Transactions.Add(new Transaction { UserId = id, Kind = TransactionKind.PremiumStipend, Amount = amount, Description = tier == 2000 ? "Boost Plus monthly reward" : "Rovix Plus monthly reward" });
+        MessagesController.Send(db, id, "Your Plus reward", $"You received {amount:N0} Rovix currency. Your next monthly claim is available {m.ExpiresAt:yyyy-MM-dd} UTC.");
         await db.SaveChangesAsync(); await tx.CommitAsync(); return new { amount, tier, expiresAt = m.ExpiresAt };
     }
 
@@ -161,7 +161,7 @@ public class EconomyController(AppDb db, IConfiguration cfg, Notifications.Notif
         if (id == null) throw ApiException.BadRequest(2, "The link code expired or this Discord account is not linked.");
         var a = await Locked(id.Value);
         if (hash != null && (a.LinkCodeHash != hash || a.LinkCodeExpiresAt <= now)) throw ApiException.BadRequest(2, "The link code expired.");
-        if (a.DiscordId != null && a.DiscordId != request.DiscordId) throw ApiException.Conflict(3, "This Ronovi account is already linked.");
+        if (a.DiscordId != null && a.DiscordId != request.DiscordId) throw ApiException.Conflict(3, "This Rovix account is already linked.");
         if (await db.EconomyAccounts.AnyAsync(x => x.DiscordId == request.DiscordId && x.UserId != id)) throw ApiException.Conflict(3, "This Discord account is already linked.");
         if (request.ObservedAt < a.DiscordVerifiedAt) throw ApiException.BadRequest(4, "Outdated verification.");
         a.DiscordId = request.DiscordId; a.DiscordMember = request.IsMember; a.DiscordBooster = request.IsMember && request.IsBooster;

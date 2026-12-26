@@ -35,8 +35,8 @@ async function firstRun() {
   if (get('SELECT id FROM users LIMIT 1')) return
   const password = randomBytes(12).toString('base64url')
   const file = path.join(dataDir, 'first-login.txt')
-  await createUser({ username: 'Ronovi', password, birthday: '2000-01-01', isStaff: true })
-  writeFileSync(file, `Username: Ronovi\nPassword: ${password}\n`, { mode: 0o600 })
+  await createUser({ username: 'Rovix', password, birthday: '2000-01-01', isStaff: true })
+  writeFileSync(file, `Username: Rovix\nPassword: ${password}\n`, { mode: 0o600 })
   console.log(`Created the first staff account. Its login is in ${path.relative(root, file)}`)
 }
 
@@ -53,4 +53,4 @@ http.createServer((req, res) => {
   // Stops other sites reaching this server by pointing their own domain at 127.0.0.1.
   if (req.headers.host !== `localhost:${port}`) return res.writeHead(421, { 'Content-Type': 'text/plain' }).end(`Open ${origin}`)
   return handle(origin, req, res)
-}).listen(port, 'localhost', () => console.log(`Ronovi: ${origin}  (all pages: ${origin}/_preview)${configured ? '' : '\nDiscord sign-in is off: copy dev/.env.example to dev/.env and add your Client ID.'}`))
+}).listen(port, 'localhost', () => console.log(`Rovix: ${origin}  (all pages: ${origin}/_preview)${configured ? '' : '\nDiscord sign-in is off: copy dev/.env.example to dev/.env and add your Client ID.'}`))

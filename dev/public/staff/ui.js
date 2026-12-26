@@ -26,7 +26,7 @@ export async function api(path, body) {
     const next = res.headers.get('x-csrf-token')
     if (res.status === 403 && next && next !== csrf) { csrf = next; res = await send() }
   } catch {
-    throw new Error("Can't reach Ronovi. Check that the server is running, then try again.")
+    throw new Error("Can't reach Rovix. Check that the server is running, then try again.")
   }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.errors?.[0]?.message || `Something went wrong (${res.status}).`)

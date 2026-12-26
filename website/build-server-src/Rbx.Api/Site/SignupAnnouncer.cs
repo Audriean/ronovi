@@ -44,7 +44,7 @@ public static class SignupAnnouncer
                 };
                 try { if (await render.Avatar2dUrl(db, user.Id, "AvatarHeadshot", AvatarRender.Size("420x420")) is { } path) embed["thumbnail"] = new JsonObject { ["url"] = site + path }; }
                 catch (Exception e) { log.LogWarning("signup avatar: {Error}", e.Message); }
-                var body = new JsonObject { ["username"] = "Ronovi", ["embeds"] = new JsonArray(embed), ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } };
+                var body = new JsonObject { ["username"] = "Rovix", ["embeds"] = new JsonArray(embed), ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } };
                 var client = services.GetRequiredService<IHttpClientFactory>().CreateClient();
                 client.Timeout = TimeSpan.FromSeconds(15);
                 using var res = await client.PostAsync(url, new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"));

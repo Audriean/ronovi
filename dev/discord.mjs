@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { cookies, sameText, seal, setCookie, unseal } from './http.mjs'
+import { cookies, discordAgent, sameText, seal, setCookie, unseal } from './http.mjs'
 
 const STATE_COOKIE = 'ronovi_discord_state', PENDING_COOKIE = 'ronovi_discord_pending'
 const STATE_SECONDS = 10 * 60, PENDING_SECONDS = 30 * 60
@@ -33,10 +33,10 @@ export async function exchange(origin, code, verifier) {
   try {
     const form = { grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirectUri(origin), code_verifier: verifier }
     if (clientSecret) form.client_secret = clientSecret
-    const tokenResponse = await fetch(`${base}/api/oauth2/token`, { method: 'POST', body: new URLSearchParams(form), signal: AbortSignal.timeout(10000) })
-    if (!tokenResponse.ok) return console.warn('Discord token exchange returned', tokenResponse.status), null
+    const tokenResponse = await fetch(`${base}/api/oauth2/token`, { method: 'POST', headers: discordAgent, body: new URLSearchParams(form), signal: AbortSignal.timeout(10000) })
+    if (!tokenResponse.ok) return console.warn('Discord token exchange returned', tokenResponse.status, (await tokenResponse.text()).slice(0, 300)), null
     const { access_token } = await tokenResponse.json()
-    const userResponse = await fetch(`${base}/api/v10/users/@me`, { headers: { Authorization: `Bearer ${access_token}` }, signal: AbortSignal.timeout(10000) })
+    const userResponse = await fetch(`${base}/api/v10/users/@me`, { headers: { ...discordAgent, Authorization: `Bearer ${access_token}` }, signal: AbortSignal.timeout(10000) })
     if (!userResponse.ok) return console.warn('Discord user lookup returned', userResponse.status), null
     const { id, username } = await userResponse.json()
     return /^\d{1,20}$/.test(id) && username ? { id, name: String(username).slice(0, 64) } : null

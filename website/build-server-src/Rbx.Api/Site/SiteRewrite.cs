@@ -55,12 +55,12 @@ public static partial class SiteRewrite
     {
         s = CoreLibDowncastUrl().Replace(s, "(0,${n}.downcast)(new URL(${r},window.location.href))");
         s = CoreLibAllowlistArrow().Replace(s, "if(${u}.hostname!==window.location.hostname&&!${a}.some(${t}=>${t}.startsWith(\".\")?${u}.hostname");
-        s = s.Replace("New on Roblox", "New on Ronovi").Replace("Roblox Plus", "Ronovi Plus");
-        s = s.Replace("Redeem Roblox", "Redeem Ronovi").Replace("Roblox Gift Card", "Ronovi Gift Card").Replace("Roblox Card", "Ronovi Card")
-             .Replace("Roblox cards", "Ronovi cards").Replace("Roblox Codes", "Ronovi Codes");
+        s = s.Replace("New on Roblox", "New on Rovix").Replace("Roblox Plus", "Rovix Plus");
+        s = s.Replace("Redeem Roblox", "Redeem Rovix").Replace("Roblox Gift Card", "Rovix Gift Card").Replace("Roblox Card", "Rovix Card")
+             .Replace("Roblox cards", "Rovix cards").Replace("Roblox Codes", "Rovix Codes");
         s = s.Replace(" Roblox Corporation. Roblox, the Roblox logo and Powering Imagination are among our registered and unregistered trademarks in the U.S. and other countries.",
-                      " Ronovi LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.");
-        s = s.Replace(" Roblox Corporation. All rights reserved.", " Ronovi LLC. Not affiliated with Roblox Corporation.");
+                      " Rovix LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.");
+        s = s.Replace(" Roblox Corporation. All rights reserved.", " Rovix LLC. Not affiliated with Roblox Corporation.");
         return s;
     }
 
@@ -127,20 +127,20 @@ public static partial class SiteRewrite
                                                                                  
         s = s.Replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NiIgaGVpZ2h0PSI1NiIgZmlsbD0ibm9uZSIgdmlld0JveD0iMCAwIDU2IDU2Ij48cGF0aCBmaWxsPSIjMzkzYjNkIiBkPSJNMTEuNjc2IDAgMCA0NC4xNjYgNDMuNTc3IDU2bDExLjY3Ni00NC4xNjZ6bTIwLjQwOSAzNS44MjctMTIuMTc3LTMuMzA4IDMuMjY0LTEyLjM0MiAxMi4xODIgMy4zMDh6Ii8+PC9zdmc+", "/brand/system-mark-black.png");
         s = s.Replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NiIgaGVpZ2h0PSI1NiIgZmlsbD0ibm9uZSIgdmlld0JveD0iMCAwIDU2IDU2Ij48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMTEuNjc2IDAgMCA0NC4xNjYgNDMuNTc3IDU2bDExLjY3Ni00NC4xNjZ6bTIwLjQwOSAzNS44MjctMTIuMTc3LTMuMzA4IDMuMjY0LTEyLjM0MiAxMi4xODIgMy4zMDh6Ii8+PC9zdmc+", "/brand/system-mark-white.png");
-        s = s.Replace("I=_>0?\"Plus \".concat(String(_)):\"Roblox Plus\"", "I=_===2000?\"Boost Plus\":\"Ronovi Plus\"");
+        s = s.Replace("I=_>0?\"Plus \".concat(String(_)):\"Roblox Plus\"", "I=_===2000?\"Boost Plus\":\"Rovix Plus\"");
         s = s.Replace("p=a>0?E6:E5", "p=a===2000?[E5[0],E6[1]]:[E6[1]]");
         s = s.Replace("L=A?p(\"Action.TryItForFree\"):p(\"Action.PricePerMonth\",{price:k,periodType:Sr(a.periodType)})", "L=\"Claim monthly reward\"");
-        s = s.Replace("New on Roblox", "New on Ronovi");
+        s = s.Replace("New on Roblox", "New on Rovix");
         s = BotSensor().Replace(s, "");
         s = Beacons().Replace(s, "");
         s = FontHost().Replace(s, "/brand/fonts/");
                                                                                                                          
         s = s.Replace(" Roblox Corporation. Roblox, the Roblox logo and Powering Imagination are among our registered and unregistered trademarks in the U.S. and other countries.",
-                      " Ronovi LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.");
-        s = s.Replace(" Roblox Corporation. All rights reserved.", " Ronovi LLC. Not affiliated with Roblox Corporation.");
-        s = s.Replace("Roblox Plus", "Ronovi Plus");
-        s = s.Replace("Redeem Roblox", "Redeem Ronovi").Replace("Roblox Gift Card", "Ronovi Gift Card").Replace("Roblox Card", "Ronovi Card")
-             .Replace("Roblox cards", "Ronovi cards").Replace("Roblox Codes", "Ronovi Codes");
+                      " Rovix LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.");
+        s = s.Replace(" Roblox Corporation. All rights reserved.", " Rovix LLC. Not affiliated with Roblox Corporation.");
+        s = s.Replace("Roblox Plus", "Rovix Plus");
+        s = s.Replace("Redeem Roblox", "Redeem Rovix").Replace("Roblox Gift Card", "Rovix Gift Card").Replace("Roblox Card", "Rovix Card")
+             .Replace("Roblox cards", "Rovix cards").Replace("Roblox Codes", "Rovix Codes");
         s = CreateLink().Replace(s, "return\"/creator-hub\""); 
         s = RuntimeServiceHost().Replace(s, "\"/_h/\".concat($1)");
                                                                                              
@@ -239,7 +239,7 @@ public static partial class SiteRewrite
     const string RebrandScript = """
 <script data-ryzon-brand>
 (function(){
-  var r=function(t){return String(t).replace(/\b(?:to|with|of|from) Roblox Corporation|Roblox Corporation/g,function(m){return m.indexOf('Roblox')===0?'Ronovi':m}).replace(/Roblox(?! Corporation)/g,'Ronovi').replace(/ROBLOX/g,'RONOVI')};
+  var r=function(t){return String(t).replace(/\b(?:to|with|of|from) Roblox Corporation|Roblox Corporation/g,function(m){return m.indexOf('Roblox')===0?'Rovix':m}).replace(/Roblox(?! Corporation)/g,'Rovix').replace(/ROBLOX/g,'ROVIX')};
   var KEEP='[data-ryzon-keep],.ryzon-gate,[class*="game-card-name"],[class*="game-tile"],[class*="game-card"],[class*="item-card"],[class*="game-name"],[class*="item-card-name"],[class*="item-name"],[class*="text-name"],[class*="display-name"],[class*="user-name"],[class*="username"],[class*="profile-name"],[class*="description"],[class*="group-name"],[class*="chat"],[class*="message"],[class*="game-title"],[class*="place-name"],.game-details-page-container h1,.item-details-name-row h1,.profile-header-names,.text-overflow.font-header-2,input,textarea';
   var rt=function(t){t=String(t);var i=Math.max(t.lastIndexOf(' - '),t.lastIndexOf(' | '));return i<0?r(t):t.slice(0,i)+r(t.slice(i))};
   var keep=function(e){try{return !!(e&&e.closest&&e.closest(KEEP))}catch(x){return false}};
@@ -293,7 +293,7 @@ public static partial class SiteRewrite
         var from = start + 7;
         var text = html[from..end];
         var cut = Math.Max(text.LastIndexOf(" - ", StringComparison.Ordinal), text.LastIndexOf(" | ", StringComparison.Ordinal));
-        var renamed = cut < 0 ? text.Replace("Roblox", "Ronovi") : string.Concat(text.AsSpan(0, cut), text[cut..].Replace("Roblox", "Ronovi"));
+        var renamed = cut < 0 ? text.Replace("Roblox", "Rovix") : string.Concat(text.AsSpan(0, cut), text[cut..].Replace("Roblox", "Rovix"));
         return renamed == text ? html : string.Concat(html.AsSpan(0, from), renamed, html.AsSpan(end));
     }
 
@@ -314,8 +314,8 @@ public static partial class SiteRewrite
         return sb.ToString();
     }
 
-    static string RebrandText(string text) => Disclaimer().Replace(text, m => m.Groups[1].Success ? m.Value : "Ronovi")
-        .Replace("ROBLOX", "RONOVI");
+    static string RebrandText(string text) => Disclaimer().Replace(text, m => m.Groups[1].Success ? m.Value : "Rovix")
+        .Replace("ROBLOX", "ROVIX");
 
     [GeneratedRegex(@"(?<=\b(to|with|of|from) )Roblox Corporation|Roblox(?: Corporation)?")]
     private static partial Regex Disclaimer();

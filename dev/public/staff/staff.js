@@ -93,7 +93,7 @@ async function show() {
   const turn = ++latest
   const tab = TABS.find(t => t[0] === location.hash.slice(1)) ?? TABS[0]
   nav.replaceChildren(...TABS.map(t => h('a', { href: '#' + t[0], 'aria-current': t === tab ? 'page' : null }, t[1])))
-  document.title = `${tab[1]} · Ronovi staff`
+  document.title = `${tab[1]} · Rovix staff`
   body.classList.add('busy')
   let content
   try { content = await tab[2]() } catch (err) { content = [empty(err.message)] }

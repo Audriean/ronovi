@@ -16,7 +16,7 @@ export const nameFont = user => user.tier >= FONT_TIER && FONTS.includes(user.na
 export function badgesOf(user) {
   const hidden = JSON.parse(user.hiddenBadges)
   const badges = []
-  if (user.isStaff) badges.push({ id: 'staff', name: 'Ronovi staff', image: '/brand/mark.png' })
+  if (user.isStaff) badges.push({ id: 'staff', name: 'Rovix staff', image: '/brand/icon.png' })
   if (user.tier) {
     const { name, slug } = TIERS[user.tier - 1]
     badges.push({ id: 'donator', name, image: `/brand/tiers/${slug}.png` })

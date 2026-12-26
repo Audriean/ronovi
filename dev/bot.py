@@ -109,7 +109,7 @@ async def ban(interaction: discord.Interaction, user: discord.User, reason: Reas
     await moderate(interaction, user, reason, lambda why: interaction.guild.ban(user, reason=why, delete_message_seconds=0), "Banned")
 
 
-@app_commands.command(description="Search for a Ronovi player")
+@app_commands.command(description="Search for a Rovix player")
 @app_commands.describe(name="Username or display name")
 @app_commands.checks.cooldown(5, 15)
 async def player(interaction: discord.Interaction, name: app_commands.Range[str, 1, 50]):

@@ -35,8 +35,8 @@ public partial class Live2026Controller(AppDb db, SiteShell shell, IConfiguratio
         html = html.Replace("<meta name=\"show-unchecked-badge\" data-show=\"True\" />", "<meta name=\"show-unchecked-badge\" data-show=\"False\" />");
         html = html.Replace("</body>", (TestSites.Current ? TestSites.PageFlag : "") + "<link rel=\"stylesheet\" href=\"/brand/economy.css?v=20261208d\"><script src=\"/brand/economy.js?v=20261208e\" defer></script>" + (TestSites.Current ? "" : "<script src=\"/brand/discord.js?v=20261207a\" defer></script>") + "<link rel=\"stylesheet\" href=\"/brand/collectibles.css?v=20261208c\"><script src=\"/brand/collectibles.js?v=20261208c\" defer></script></body>");
         var man = JsonNode.Parse(System.IO.File.ReadAllText(Path.Combine(Root, "manifest.json")))!;
-        var title = man[n]?["title"]?.GetValue<string>() ?? "Ronovi";
-        return (html, title.Replace("Roblox", "Ronovi"));
+        var title = man[n]?["title"]?.GetValue<string>() ?? "Rovix";
+        return (html, title.Replace("Roblox", "Rovix"));
     });
 
     
@@ -206,7 +206,7 @@ public partial class Live2026Controller(AppDb db, SiteShell shell, IConfiguratio
             + "function fit(){try{var d=f.contentDocument;if(d&&d.body)f.style.height=Math.max(560,d.body.scrollHeight)+'px';}catch(e){}}"
             + "f.addEventListener('load',function(){var w=f.contentWindow;try{if(!/^\\/(login|newlogin)\\/?$/i.test(w.location.pathname)){location.replace(w.location.href);return;}}catch(e){}"
             + "fit();try{new ResizeObserver(fit).observe(f.contentDocument.body);}catch(e){}});})();</script>";
-        return await Serve("notfound", edit: html => Task.FromResult(Regex.Replace(html, "<title>[^<]*</title>", "<title>Log in to Ronovi</title>")
+        return await Serve("notfound", edit: html => Task.FromResult(Regex.Replace(html, "<title>[^<]*</title>", "<title>Log in to Rovix</title>")
             .Replace("<div class=\"content\" id=\"content\">", "<div class=\"content\" id=\"content\">" + frame)));
     }
 

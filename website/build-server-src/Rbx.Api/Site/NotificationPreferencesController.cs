@@ -34,11 +34,11 @@ public class NotificationPreferencesController(AppDb db) : ControllerBase
         [
             new(NotificationCategory.ItemSold, "ItemSold", "Item sales", "Someone buys one of your items."),
         ]),
-        new("Membership", "Ronovi Plus", "Your Ronovi Plus membership and Robux stipend.",
+        new("Membership", "Rovix Plus", "Your Rovix Plus membership and Robux stipend.",
         [
-            new(NotificationCategory.PremiumStarted, "PremiumStarted", "Membership started", "Your Ronovi Plus membership starts or renews."),
+            new(NotificationCategory.PremiumStarted, "PremiumStarted", "Membership started", "Your Rovix Plus membership starts or renews."),
             new(NotificationCategory.PremiumStipend, "PremiumStipend", "Robux stipend", "Your monthly Robux stipend arrives."),
-            new(NotificationCategory.PremiumExpired, "PremiumExpired", "Membership ended", "Your Ronovi Plus membership ends."),
+            new(NotificationCategory.PremiumExpired, "PremiumExpired", "Membership ended", "Your Rovix Plus membership ends."),
         ]),
     ];
 

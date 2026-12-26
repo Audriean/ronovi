@@ -17,7 +17,7 @@ public class MessagesController(AppDb db, Rbx.Api.Notifications.NotificationServ
 {
     public const int MaxPerHour = 30, MaxSubject = 256, MaxBody = 10000;
 
-    public const string WelcomeSubject = "Welcome to Ronovi!";
+    public const string WelcomeSubject = "Welcome to Rovix!";
     public const string WelcomeBody = "Hello, and welcome!\n\nBefore you start exploring, take a minute to review your account's security and privacy settings under Settings.\n\nHave fun, and be kind to everyone you meet.";
 
     
@@ -26,7 +26,7 @@ public class MessagesController(AppDb db, Rbx.Api.Notifications.NotificationServ
 
     static string Html(string body) => WebUtility.HtmlEncode(body).Replace("\r\n", "\n").Replace("\n", "<br />");
 
-    static object Person(User? u) => u is null ? new { hasVerifiedBadge = true, id = 1L, name = "Ronovi", displayName = "Ronovi" }
+    static object Person(User? u) => u is null ? new { hasVerifiedBadge = true, id = 1L, name = "Rovix", displayName = "Rovix" }
         : new { hasVerifiedBadge = u.HasVerifiedBadge, id = u.Id, name = u.Username, displayName = u.DisplayName };
 
     async Task<List<object>> Shapes(List<SystemMessage> rows)

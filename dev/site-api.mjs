@@ -37,7 +37,7 @@ const routes = [
   ['GET', /^\/_h\/apis\/transaction-records\/v1\/users\/\d+\/transactions$/, ({ user, query }) => user && page(query.get('transactionType')?.toLowerCase() !== 'csadjustment' ? []
     : all('SELECT * FROM transactions WHERE userId = ? ORDER BY id DESC LIMIT 100', user.id).map(t => ({
       id: t.id, idHash: t.id.toString(16).padStart(8, '0'), transactionType: 'CS Adjustment', created: new Date(t.createdAt).toISOString(), isPending: false,
-      agent: { id: 0, type: 'User', name: 'Ronovi' }, details: { name: t.description }, currency: { amount: t.amount, type: 'Robux' }, purchaseToken: null,
+      agent: { id: 0, type: 'User', name: 'Rovix' }, details: { name: t.description }, currency: { amount: t.amount, type: 'Robux' }, purchaseToken: null,
     })))],
   ['GET', /^\/_h\/apis\/transaction-records\/v1\/users\/\d+\/transaction-types$/, ({ user }) => user && {
     HasPurchase: false, HasSale: false, HasCurrencyPurchase: false, HasPremiumStipend: false, HasPendingRobux: false,
@@ -78,7 +78,7 @@ const routes = [
   ['GET', /^\/_h\/catalog\/v1\/catalog\/metadata$/, () => ({ numberOfCatalogItemsToDisplayOnSplash: 0, isCatalogSortsFromApiEnabled: false, is3dInEachItemCardEnabled: false, timeoutOn3dThumbnailRequestInMs: 0, isPremiumPriceOnItemTilesEnabled: false, isPremiumIconOnItemTilesEnabled: false, isPremiumSortEnabled: false })],
   ['GET', /^\/_h\/catalog\/v1\/search\/navigation-menu-items$/, () => ({
     defaultGearSubcategory: null, defaultCategory: 1, defaultCategoryIdForRecommendedSearch: 1, defaultCreator: 0, defaultCurrency: 0, defaultSortType: 0, defaultSortAggregation: 5,
-    categoriesWithCreator: [], robloxUserId: 1, robloxUserName: 'Ronovi', gearSubcategory: null, allCategories: null, freeFilter: null, customRobuxFilter: null, robuxFilter: null,
+    categoriesWithCreator: [], robloxUserId: 1, robloxUserName: 'Rovix', gearSubcategory: null, allCategories: null, freeFilter: null, customRobuxFilter: null, robuxFilter: null,
     categories: [{ category: 'All', assetTypeIds: [], bundleTypeIds: [], categoryId: 1, name: 'All', orderIndex: 1, subcategories: [], isSearchable: true }],
     sortMenu: { sortOptions: [{ sortType: 0, sortOrder: 2, name: 'Relevance', isSelected: false, hasSubMenu: false, isPriceRelated: false }], sortAggregations: [] },
     creatorFilters: [], priceFilters: [], salesTypeFilters: [], unavailableFilters: [],

@@ -69,10 +69,10 @@ function assetFiles(assets) {
 async function createOwner(password) {
   const { get } = await import('../dev/db.mjs')
   if (get('SELECT 1 FROM users WHERE isStaff = 1 LIMIT 1')) return
-  if (!password || password.length < 8) return console.warn('No staff account exists. Set the RONOVI_OWNER_PASSWORD secret (8 characters or more) to create one named Ronovi.')
+  if (!password || password.length < 8) return console.warn('No staff account exists. Set the RONOVI_OWNER_PASSWORD secret (8 characters or more) to create one named Rovix.')
   const { createUser, usernameTaken } = await import('../dev/accounts.mjs')
-  if (usernameTaken('Ronovi')) return console.warn('The staff account was not created because a player already has the name Ronovi.')
-  await createUser({ username: 'Ronovi', password, birthday: '2000-01-01', isStaff: true })
+  if (usernameTaken('Rovix')) return console.warn('The staff account was not created because a player already has the name Rovix.')
+  await createUser({ username: 'Rovix', password, birthday: '2000-01-01', isStaff: true })
 }
 
 // The parts of Node's request and response that the app uses.
