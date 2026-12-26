@@ -4,6 +4,8 @@
   "main": "./cloudflare/worker.mjs",
   "compatibility_date": "2026-12-26",
   "compatibility_flags": ["nodejs_compat"],
+  // Without this, every deploy deletes plain variables added in the Cloudflare dashboard.
+  "keep_vars": true,
   "build": {
     "command": "node cloudflare/build.mjs"
   },
