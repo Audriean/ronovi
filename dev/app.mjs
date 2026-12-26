@@ -100,7 +100,6 @@ async function authPage() {
     .replaceAll('__RBX_CSS__', '[]')
     .replaceAll('__RBX_JS__', '[]')
     .replace('__AUTH_CONFIG__', () => JSON.stringify({ siteKey: '', challengeRequired: false, testSite: null }))
-    .replace(/<video\b[\s\S]*?<\/video>/, '')
     .replace("'Verify with Discord before signing up. A Tester role is required.'", "'Verify with Discord before signing up.'")
     .replace('</head>', () => '<link rel="stylesheet" href="/brand/brand.css"><link rel="stylesheet" href="/brand/dialog.css"></head>')
     .replace('</body>', () => '<script src="/brand/discord.js"></script><script src="/brand/login-code.js"></script></body>')

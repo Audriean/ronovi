@@ -74,7 +74,6 @@ public static class AuthPage
 <meta name="color-scheme" content="dark">
 <title>Log in · Ronovi</title>
 <link rel="icon" href="/brand/favicon.png">
-<link rel="preload" href="/brand/login-bg.jpg" as="image">
 <link rel="preload" href="/brand/fonts/BuilderSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/cdn/css/d6aa98dfd1ba8892105715594e7cf0cf691b3988dce84a992a7b32e486c46f87-Builder.css">
 <link rel="stylesheet" href="/cdn/css/e1fd6307af4f760271d32305a4ceb11e1c38ebe1aee501edcacb46437f9f7099-FoundationCss.css">
@@ -82,11 +81,8 @@ public static class AuthPage
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--color-surface-0);color:var(--color-content-default)}
 body{font-family:"Builder Sans",Arial,sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:40px 20px;position:relative}
-.backdrop{position:fixed;inset:0;z-index:0;overflow:hidden;background:#07080b url(/brand/login-bg.jpg) center/cover no-repeat;pointer-events:none;user-select:none}
-.backdrop video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.backdrop::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(7,8,11,.35) 0%,rgba(7,8,11,.75) 100%)}
+.backdrop{position:fixed;inset:0;z-index:0;overflow:hidden;background:#121215;pointer-events:none;user-select:none}
 main,footer{position:relative;z-index:1}
-@media (prefers-reduced-motion:reduce){.backdrop video{display:none}}
 .bi{width:24px;height:24px;flex:none;display:inline-block;background:currentColor;mask:var(--icon) center/contain no-repeat}
 .bi[data-icon="eye"]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
 .bi[data-icon="eye-slash"]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.900 5.700A9 9 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-3 3.700M6.300 7.200A16.500 16.500 0 0 0 2.500 12S6 18.500 12 18.500a9 9 0 0 0 4.200-1M9.900 9.900a3 3 0 0 0 4.200 4.200M4 4l16 16'/%3E%3C/svg%3E")}
@@ -167,7 +163,7 @@ body.test-site .ryzon-discord-verify{display:none!important}
 </style>
 </head>
 <body>
-<div class="backdrop" aria-hidden="true" oncontextmenu="return false"><video src="/brand/login-bg.mp4" poster="/brand/login-bg.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" tabindex="-1"></video></div>
+<div class="backdrop" aria-hidden="true" oncontextmenu="return false"></div>
 <main aria-labelledby="heading">
 <div class="brand"><img src="/brand/wordmark.png" alt="Ronovi"></div>
 <h1 id="heading" class="text-heading-medium">Log in to Ronovi</h1>
