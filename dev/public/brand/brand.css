@@ -46,3 +46,32 @@ li:has(> a[href*="/games/"] > img.width-full:only-child) { display: none !import
 .ronovi-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0; font-size: 14px; }
 .ronovi-extras span { display: inline-flex; align-items: center; gap: 6px; }
 .ronovi-extras img { width: 18px; height: 18px; }
+
+.ronovi-menu-icon { display: inline-flex; flex: none; width: 24px; height: 24px; }
+.ronovi-menu-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.ronovi-has-home > #HomeContainer { display: none; }
+.ronovi-has-home { width: 100%; }
+.ronovi-home { box-sizing: border-box; width: 100%; display: grid; gap: 36px; padding: 28px 16px; }
+.ronovi-home h1 { margin: 0; font-size: 32px; overflow-wrap: anywhere; }
+.ronovi-home h2 { margin: 0; font-size: 20px; }
+.ronovi-home-hello { display: flex; align-items: center; gap: 20px; }
+.ronovi-home-circle { position: relative; display: grid; place-items: center; flex: none; width: 90px; height: 90px; border-radius: 50%; background: rgb(128 128 140 / .2); color: inherit; }
+.ronovi-home-circle img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.ronovi-home-hello .ronovi-home-circle { width: 128px; height: 128px; }
+.ronovi-home-circle b { position: absolute; top: 0; right: 0; min-width: 24px; padding: 0 6px; border-radius: 12px; background: #d0252f; color: #fff; font-size: 12px; line-height: 24px; text-align: center; }
+.ronovi-home-plus { font-size: 48px; font-weight: 300; line-height: 1; }
+.ronovi-home-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.ronovi-home-heading a { font-weight: 600; }
+.ronovi-home-people { display: flex; gap: 18px; overflow-x: auto; }
+.ronovi-home-person { display: grid; justify-items: center; gap: 6px; flex: none; width: 90px; color: inherit; }
+.ronovi-home-name { width: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.ronovi-home-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 160px)); gap: 20px 14px; }
+.ronovi-home-game { display: grid; gap: 6px; }
+.ronovi-home-art { aspect-ratio: 1; border-radius: 8px; background: url(/brand/mark.png) center / 45% no-repeat; }
+.ronovi-home-game small { font-size: 13px; opacity: .75; white-space: pre; }
+@media (max-width: 600px) {
+  .ronovi-home h1 { font-size: 24px; }
+  .ronovi-home-hello .ronovi-home-circle { width: 80px; height: 80px; }
+  .ronovi-home-games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

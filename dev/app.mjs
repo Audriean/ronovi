@@ -91,7 +91,7 @@ const settingsPage = html => html
   .replace('</body>', '<script type="module" src="/brand/settings.js"></script></body>')
 
 const pageScripts = user => (user.isStaff ? '<script>window.ronoviStaff = true</script>' : '')
-  + ['brand', 'local', 'discord', 'economy'].map(name => `<script src="/brand/${name}.js" defer></script>`).join('')
+  + ['brand', 'local', 'home', 'discord', 'economy'].map(name => `<script src="/brand/${name}.js" defer></script>`).join('')
 
 async function authPage() {
   const source = (await files.authSource()).replaceAll('\r\n', '\n')

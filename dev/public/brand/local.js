@@ -19,17 +19,35 @@
     return node
   }
 
-  function addStaffLink() {
-    const list = document.querySelector('ul.rbx-navbar')
-    if (!list || list.querySelector('.ronovi-staff-link')) return
-    const item = list.lastElementChild?.cloneNode(true)
-    const link = item?.querySelector('a')
-    if (!link) return
-    item.classList.add('ronovi-staff-link')
-    link.removeAttribute('id')
-    link.href = '/staff'
-    link.textContent = 'Staff'
-    list.append(item)
+  const ICONS = {
+    download: '<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M4 20h16"/>',
+    staff: '<path d="M12 3l7.5 3v5.5c0 4.5-3 7.800-7.5 9.5-4.5-1.700-7.5-5-7.5-9.5V6z"/><path d="M9 12l2.200 2.200L15.200 10"/>',
+  }
+  // Adds the menu entries the captured page doesn't have, copying the look of the last one it does.
+  function addMenuLinks() {
+    const menu = document.getElementById('left-navigation-container')
+    if (!menu || menu.querySelector('.ronovi-menu-link')) return
+    const last = [...menu.querySelectorAll('li')].findLast(item => /\/(communities|groups)/.test(item.querySelector('a')?.getAttribute('href')))
+    if (!last) return
+    const links = [['Download', '/download', 'download'], ...window.ronoviStaff ? [['Staff panel', '/staff', 'staff']] : []]
+    last.after(...links.map(([name, href, icon]) => {
+      const item = last.cloneNode(true)
+      const link = item.querySelector('a')
+      item.classList.add('ronovi-menu-link')
+      for (const node of item.querySelectorAll('[id]')) node.removeAttribute('id')
+      link.removeAttribute('id')
+      link.removeAttribute('aria-current')
+      link.href = href
+      const words = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
+      let first = true
+      while (words.nextNode()) if (words.currentNode.nodeValue.trim()) { words.currentNode.nodeValue = first ? name : ''; first = false }
+      const old = link.querySelector('[class*="icon-"], svg')
+      const drawing = document.createElement('span')
+      drawing.className = 'ronovi-menu-icon'
+      drawing.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>`
+      old ? old.replaceWith(drawing) : link.prepend(drawing)
+      return item
+    }))
   }
 
   async function save(method, path, body) {
@@ -112,7 +130,7 @@
   const profileId = page.match(/^\/users\/(\d+)\/profile$/)?.[1]
   if (profileId) profileExtras(profileId)
   watch(document.body, localLinks)
-  if (window.ronoviStaff) watch(document.body, addStaffLink)
+  watch(document.body, addMenuLinks)
 
   const content = document.getElementById('content')
   if (!content) return
@@ -123,11 +141,10 @@
     content.replaceChildren(note(UNAVAILABLE[page]))
   } else if (page.startsWith('/info/') || page === '/sitemap') {
     content.replaceChildren(note('Nothing here yet.'))
-  } else if (page === '/home' || page === '/charts') {
+  } else if (page === '/charts') {
     const empty = note('No games yet.')
     watch(content, () => {
-      // Home clears the whole container on its first render.
-      if (!empty.isConnected) (document.getElementById('HomeContainer') ?? content).append(empty)
+      if (!empty.isConnected) content.append(empty)
       empty.hidden = !!content.querySelector('a[href*="/games/"]')
     })
   } else if (page === '/plus') {
