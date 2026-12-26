@@ -435,3 +435,28 @@ test('the marketplace sells Roblox items for credits', async () => {
     assert.equal((await browser.json(list)).data.length, 4)
   } finally { robloxDown = false }
 })
+
+test('players dress their avatar with items they own', async () => {
+  const { browser, id } = await player('Dresser', '901')
+  const staff = await owner()
+  await staff.post(`/api/staff/players/${id}/credits`, { amount: '1000', reason: 'Gift' })
+  for (const [item, price, itemType] of [[500, 40], [500, 0, 'Bundle']]) assert.equal((await browser.post(`/_h/economy/v1/purchases/products/${item}`, { expectedPrice: price, itemType })).purchased, true)
+  const { colors, owned } = await browser.json('/api/ronovi/avatar')
+  assert.deepEqual(owned.map(item => item.id).sort(), [500, 600])
+  const headshot = async () => (await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].imageUrl
+  const before = await headshot()
+
+  assert.equal((await browser.post('/api/ronovi/avatar', { colors: { ...colors, head: '#ff0000' }, worn: [500, 600] })).status, 200)
+  const shown = await staff.json(`/api/ronovi/avatar/${id}`)
+  assert.deepEqual([shown.colors.head, shown.worn.map(item => item.name), shown.owned], ['#ff0000', ['Test Hat', 'Test Arm'], undefined])
+  assert.notEqual(await headshot(), before)
+  const image = await browser.request(await headshot())
+  assert.equal(image.headers.get('content-type'), 'image/svg+xml')
+  assert.match(await image.text(), /#ff0000/)
+
+  assert.equal((await browser.post('/api/ronovi/avatar', { colors, worn: [501] })).status, 400)
+  assert.equal((await browser.post('/api/ronovi/avatar', { colors: { ...colors, head: 'red"/>' }, worn: [] })).status, 400)
+  assert.equal((await browser.request('/avatar/head-zz.svg')).status, 404)
+  assert.equal((await browser.json(`/api/ronovi/avatar/${id}`)).worn.length, 2)
+  assert.equal((await new Browser().request(`/api/ronovi/avatar/${id}`)).status, 401)
+})

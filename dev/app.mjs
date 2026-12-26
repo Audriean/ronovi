@@ -4,6 +4,7 @@ import { ApiError, csrfFor, readJson, sameText } from './http.mjs'
 import * as accounts from './accounts.mjs'
 import * as discord from './discord.mjs'
 import { cdn, cdnHosts, csp, rewrite } from './cdn.mjs'
+import { avatarApi, picture } from './avatar.mjs'
 import { findItem } from './catalog.mjs'
 import { festive } from './christmas.mjs'
 import { handleStaff } from './staff.mjs'
@@ -93,6 +94,7 @@ const settingsPage = html => html
 
 const pageScripts = user => (user.isStaff ? '<script>window.ronoviStaff = true</script>' : '')
   + ['brand', 'local', 'home', 'discord', 'economy'].map(name => `<script src="/brand/${name}.js" defer></script>`).join('')
+  + '<script type="module" src="/brand/avatar-page.js"></script>'
 
 async function authPage() {
   const source = (await files.authSource()).replaceAll('\r\n', '\n')
@@ -138,6 +140,8 @@ async function api(origin, req, res, url, pathname, user) {
   if (method === 'GET' && pathname === '/api/ronovi/discord')
     return sendJson(res, { configured: discord.configured, pending: user ? null : discord.pending(req)?.name ?? null, linked: user?.discordName ?? null })
   if (/^\/api\/ronovi\/settings(\/|$)/.test(pathname)) return sendJson(res, await handleSettings({ req, res, method, pathname, body, user }))
+  const avatar = avatarApi({ method, pathname, body, user })
+  if (avatar) return sendJson(res, avatar)
   const profile = pathname.match(/^\/api\/ronovi\/profile\/(\d{1,15})$/)
   if (method === 'GET' && profile && user) return sendJson(res, profileExtras(Number(profile[1])))
   if (method === 'POST' && pathname === '/v2/login') return sendJson(res, await accounts.login(req, res, body))
@@ -208,6 +212,9 @@ async function route(origin, req, res) {
     console.warn('missing', pathname)
     return send(res, 404, 'text/plain', 'Not found')
   }
+
+  const drawing = picture(pathname)
+  if (drawing) return send(res, 200, 'image/svg+xml', drawing, { 'Cache-Control': 'public, max-age=31536000, immutable' })
 
   if (redirects[pathname]) return redirect(res, redirects[pathname])
   if (pathname === '/') return user ? redirect(res, '/home') : sendHtml(res, await authPage())

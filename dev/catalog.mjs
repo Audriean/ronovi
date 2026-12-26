@@ -1,4 +1,5 @@
 import { all, get, run, transaction } from './db.mjs'
+import { pictureUrl } from './avatar.mjs'
 import { ApiError } from './http.mjs'
 
 // Items, prices and pictures come from Roblox's public catalog. What players own is stored here.
@@ -257,6 +258,6 @@ export async function thumbnails(requests) {
   return items.map(({ requestId, type, id, size }) => {
     const picture = pictures.get(`${pictured[type]}:${id}:${size}`), url = localPicture(picture?.imageUrl)
     const pending = picture?.state === 'Pending'
-    return { requestId, errorCode: 0, errorMessage: '', targetId: id, state: pending ? 'Pending' : 'Completed', imageUrl: pending ? null : url ?? placeholder(type), version: 'TN3' }
+    return { requestId, errorCode: 0, errorMessage: '', targetId: id, state: pending ? 'Pending' : 'Completed', imageUrl: pending ? null : url ?? ((/^avatar/i.test(type) && pictureUrl(id, type)) || placeholder(type)), version: 'TN3' }
   })
 }

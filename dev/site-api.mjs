@@ -62,7 +62,7 @@ const routes = [
 
   ['POST', /^\/_h\/thumbnails\/v1\/batch$/, async ({ body, user }) => ({ data: await thumbnails(!Array.isArray(body) ? [] : user ? body : body.map(item => ({ ...item, type: 'Signed out' }))) })],
   ['GET', /^\/_h\/thumbnails\/v1\/(users\/[\w-]+|assets|games\/icons|places\/gameicons|groups\/icons|bundles\/thumbnails|badges\/icons)$/, async ({ query, match, user }) => {
-    const type = user && { assets: 'Asset', 'bundles/thumbnails': 'BundleThumbnail' }[match[1]]
+    const type = match[1].startsWith('users/') ? match[1].slice(6) : user && { assets: 'Asset', 'bundles/thumbnails': 'BundleThumbnail' }[match[1]]
     const ids = [...query.entries()].filter(([key]) => /ids(\[\])?$/i.test(key)).flatMap(([, value]) => value.split(','))
     return { data: await thumbnails(ids.map(targetId => ({ targetId, type, size: query.get('size') }))) }
   }],

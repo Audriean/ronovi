@@ -108,8 +108,9 @@ const added = {
     about: "TEXT NOT NULL DEFAULT ''", gender: 'INTEGER NOT NULL DEFAULT 1', theme: "TEXT NOT NULL DEFAULT 'default'", usernameChangedAt: 'INTEGER NOT NULL DEFAULT 0',
     showDiscord: 'INTEGER NOT NULL DEFAULT 0', acceptsRequests: 'INTEGER NOT NULL DEFAULT 1', hiddenBadges: "TEXT NOT NULL DEFAULT '[]'", nameFont: "TEXT NOT NULL DEFAULT 'Default'",
     tier: 'INTEGER NOT NULL DEFAULT 0', tierPaid: 'INTEGER NOT NULL DEFAULT 0',
-    twoStep: "TEXT NOT NULL DEFAULT 'none'", totpKey: 'TEXT', totpStep: 'INTEGER NOT NULL DEFAULT 0',
+    twoStep: "TEXT NOT NULL DEFAULT 'none'", totpKey: 'TEXT', totpStep: 'INTEGER NOT NULL DEFAULT 0', avatar: "TEXT NOT NULL DEFAULT '{}'",
   },
+  inventory: { worn: 'INTEGER NOT NULL DEFAULT 0' },
   transactions: { kind: "TEXT NOT NULL DEFAULT 'adjustment'" },
   sessions: { device: "TEXT NOT NULL DEFAULT 'Unknown device'", lastSeen: 'INTEGER NOT NULL DEFAULT 0' },
 }
