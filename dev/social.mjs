@@ -44,9 +44,9 @@ function search({ query }) {
 
 const areFriends = (a, b) => !!get('SELECT 1 FROM friends WHERE userId = ? AND friendId = ?', a, b)
 const requested = (from, to) => !!get('SELECT 1 FROM friendRequests WHERE fromId = ? AND toId = ?', from, to)
-const follows = (a, b) => !!get('SELECT 1 FROM follows WHERE followerId = ? AND followeeId = ?', a, b)
+export const follows = (a, b) => !!get('SELECT 1 FROM follows WHERE followerId = ? AND followeeId = ?', a, b)
 
-function friendStatus(viewerId, id) {
+export function friendStatus(viewerId, id) {
   if (areFriends(viewerId, id)) return 'Friends'
   if (requested(viewerId, id)) return 'RequestSent'
   return requested(id, viewerId) ? 'RequestReceived' : 'NotFriends'
@@ -89,12 +89,12 @@ const actions = {
   },
 }
 
-const LISTS = {
+export const LISTS = {
   friends: 'users u JOIN friends f ON f.friendId = u.id WHERE f.userId = ?',
   followers: 'users u JOIN follows f ON f.followerId = u.id WHERE f.followeeId = ?',
   followings: 'users u JOIN follows f ON f.followeeId = u.id WHERE f.followerId = ?',
 }
-const listed = (kind, id, limit = 200, skip = 0) => all(`SELECT u.* FROM ${LISTS[kind]} ORDER BY u.username LIMIT ? OFFSET ?`, id, limit, skip)
+export const listed = (kind, id, limit = 200, skip = 0) => all(`SELECT u.* FROM ${LISTS[kind]} ORDER BY u.username LIMIT ? OFFSET ?`, id, limit, skip)
 
 function profile({ user, body }) {
   const found = body.profileType === 'User' && get('SELECT * FROM users WHERE id = ?', Number(body.profileId) || 0)

@@ -1,3 +1,4 @@
+@import url(/brand/choice.css);
 .icon-logo, .icon-logo-r, .icon-nav-logo { background: url(/brand/system-mark-black.png) center / contain no-repeat !important; }
 .dark-theme :is(.icon-logo, .icon-logo-r, .icon-nav-logo) { background-image: url(/brand/system-mark-white.png) !important; }
 
@@ -6,7 +7,7 @@
   .dark-theme .rbx-header .icon-logo { background-image: url(/brand/wordmark.png) !important; }
 }
 .ronovi-bell { position: relative; display: grid; place-items: center; width: 40px; height: 40px; color: inherit; }
-.ronovi-bell svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ronovi-bell svg { width: 26px; height: 26px; }
 .ronovi-bell b { position: absolute; top: 2px; right: 0; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #335fff; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
 
 .shopping-cart-btn-container, .shopping-cart-add-remove-btn-container, .enable-three-dee, .currently-wearing-avatar-with-background .avatar-toggle-button, .item-report-button,
@@ -38,12 +39,6 @@
 img[src*="roblox_logo"] { content: url(/brand/wordmark.png); object-fit: contain; }
 .right-column:has(.gift-card-instructions-container) { display: none; }
 
-.ronovi-edit { display: grid; gap: 18px; width: 100%; max-width: 480px; margin: 24px 0; }
-.ronovi-edit label { display: grid; gap: 6px; font-weight: 600; }
-.ronovi-edit textarea { height: auto; resize: vertical; }
-.ronovi-edit [role=alert] { margin: 0; color: #d0252f; }
-.ronovi-edit [role=alert]:empty { display: none; }
-
 li:has(> a:is([href*="/giftcards"], [href$="/_h/blog"], [href*="/info/blog"])),
 li:has(> button .icon-regular-building-store) { display: none !important; }
 
@@ -54,62 +49,28 @@ li:has(> a[href*="/games/"] > img.width-full:only-child) { display: none !import
 [data-font=Monospace] { font-family: Consolas, "Courier New", monospace !important; }
 [data-font=Handwriting] { font-family: "Segoe Print", "Bradley Hand", cursive !important; }
 [data-font=Condensed] { font-family: "Arial Narrow", "Roboto Condensed", sans-serif !important; font-stretch: condensed; }
-.ronovi-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0; font-size: 14px; }
-.ronovi-extras span { display: inline-flex; align-items: center; gap: 6px; }
-.ronovi-extras img { width: 18px; height: 18px; }
-
 .ronovi-menu-icon { display: inline-flex; flex: none; width: 24px; height: 24px; }
-.ronovi-menu-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rovix-icon { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rovix-icon.filled { fill: currentColor; }
+.rovix-icon.filled .detail { fill: none; stroke: var(--color-surface-0, #121215); }
+.rovix-icon.thin { stroke-width: 1; }
+.rovix-icon.two-tone path:not(.detail) { fill: currentColor; fill-opacity: .28; }
+[data-rovix-icon].icon { display: block; width: 24px; height: 24px; background: none; mask: none; }
+[data-rovix-icon].icon::before { content: none !important; }
 
-.ronovi-has-home > #HomeContainer { display: none; }
-.ronovi-has-home { width: 100%; }
-.ronovi-home { box-sizing: border-box; width: 100%; display: grid; gap: 36px; padding: 28px 16px; }
-.ronovi-home h1 { margin: 0; font-size: 32px; overflow-wrap: anywhere; }
-.ronovi-home h2 { margin: 0; font-size: 20px; }
-.ronovi-home-hello { display: flex; align-items: center; gap: 20px; }
-.ronovi-home-circle { position: relative; display: grid; place-items: center; flex: none; width: 90px; height: 90px; border-radius: 50%; background: rgb(128 128 140 / .2); color: inherit; }
-.ronovi-home-circle img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.ronovi-home-hello .ronovi-home-circle { width: 128px; height: 128px; }
-.ronovi-home-circle b { position: absolute; top: 0; right: 0; min-width: 24px; padding: 0 6px; border-radius: 12px; background: #d0252f; color: #fff; font-size: 12px; line-height: 24px; text-align: center; }
-.ronovi-home-plus { font-size: 48px; font-weight: 300; line-height: 1; }
-.ronovi-home-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.ronovi-home-heading a { font-weight: 600; }
-.ronovi-home-people { display: flex; gap: 18px; overflow-x: auto; }
-.ronovi-home-person { display: grid; justify-items: center; gap: 6px; flex: none; width: 90px; color: inherit; }
-.ronovi-home-name { width: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
-.ronovi-home-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 160px)); gap: 20px 14px; }
-.ronovi-home-game { display: grid; gap: 6px; }
-.ronovi-home-art { aspect-ratio: 1; border-radius: 8px; background: url(/brand/mark.png) center / 45% no-repeat; }
-.ronovi-home-game small { font-size: 13px; opacity: .75; white-space: pre; }
-@media (max-width: 600px) {
-  .ronovi-home h1 { font-size: 24px; }
-  .ronovi-home-hello .ronovi-home-circle { width: 80px; height: 80px; }
-  .ronovi-home-games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.rovix-has-background { min-height: 56px; }
+.rovix-has-background > :not(.rovix-menu-background, [role=presentation]) { position: relative; }
+.rovix-has-background span { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / .9); }
+.rovix-menu-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.7); }
+#left-navigation-container .thumbnail-2d-container:not(:has(img)) { display: block !important; width: 24px; height: 24px; background: var(--color-shift-300); }
+.rovix-notice { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 16px; background: #335fff; color: #fff; font-weight: 600; }
+.rovix-notice p { margin: 0; color: inherit; overflow-wrap: anywhere; }
+.rovix-notice button { flex: none; width: 32px; height: 32px; border: 0; background: none; color: inherit; font-size: 24px; line-height: 1; }
 
-.ronovi-avatar-stage { background: linear-gradient(#cfe3f5, #f3f7fb); overflow: hidden; }
-.dark-theme .ronovi-avatar-stage { background: linear-gradient(#2b3342, #1b1d24); }
-.ronovi-avatar-stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.ronovi-avatar-page { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: 12px 32px; padding: 24px 12px; }
-.ronovi-avatar-page h1 { grid-column: 1 / -1; }
-.ronovi-avatar-page h2 { margin: 16px 0 8px; font-size: 20px; }
-.ronovi-avatar-page .ronovi-avatar-stage { position: sticky; top: 64px; height: 460px; border-radius: 12px; }
-.ronovi-avatar-status { min-height: 20px; margin: 0; opacity: .75; }
-.ronovi-avatar-tabs, .ronovi-avatar-colors { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.ronovi-avatar-tabs button { padding: 6px 14px; border: 0; border-radius: 16px; background: rgba(128, 128, 140, .2); color: inherit; }
-.ronovi-avatar-tabs button[aria-pressed="true"] { background: #335fff; color: #fff; }
-.ronovi-avatar-colors button, .ronovi-avatar-colors input { width: 36px; height: 36px; padding: 0; border: 2px solid rgba(128, 128, 140, .5); border-radius: 50%; }
-.ronovi-avatar-colors input { overflow: hidden; background: none; }
-.ronovi-wear-grid, .ronovi-wearing { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
-.ronovi-wearing { margin-top: 24px; }
-.ronovi-wearing h2, .ronovi-wear-grid > p { grid-column: 1 / -1; margin: 0; font-size: 20px; }
-.ronovi-wear-grid > p { font-size: 16px; }
-.ronovi-wear-grid > p a { text-decoration: underline; }
-.ronovi-wear { padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-.ronovi-wear img { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; background: rgba(128, 128, 140, .18); }
-.ronovi-wear span { display: block; margin-top: 4px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.ronovi-wear[aria-pressed="true"] img { outline: 3px solid #335fff; }
-@media (max-width: 767px) {
-  .ronovi-avatar-page { grid-template-columns: minmax(0, 1fr); }
-  .ronovi-avatar-page .ronovi-avatar-stage { position: relative; top: 0; height: 320px; }
+* { scrollbar-width: thin; scrollbar-color: var(--color-content-muted, #77777f) transparent; }
+
+@media (min-width: 992px) {
+  .rovix-hide-menu .left-nav.invisible { visibility: hidden !important; transform: translateX(-100%) !important; }
+  .rovix-hide-menu #container-main { margin-left: 0 !important; }
+  .rovix-hide-menu .rbx-header .menu-button { display: inline-flex !important; }
 }

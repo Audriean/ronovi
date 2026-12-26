@@ -7,6 +7,7 @@ const upstream = process.env.ROBLOX_BASE_URL
 const hosts = {
   catalog: upstream ?? 'https://catalog.roblox.com',
   thumbnails: upstream ?? 'https://thumbnails.roblox.com',
+  economy: upstream ?? 'https://economy.roblox.com',
 }
 const MINUTE = 60 * 1000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 const CACHE_ROWS = 1500
@@ -56,6 +57,21 @@ export function priceOf(item) {
   if (item.hasResellers && resale > 0) return resale
   if (item.isOffSale || /off ?sale|no resellers/i.test(item.priceStatus ?? '')) return null
   return Number.isSafeInteger(item.price) && item.price >= 0 ? item.price : null
+}
+
+// What the small label on an item's picture says: LIMITED, LIMITED U, or nothing.
+export const limitedLabel = item => {
+  const names = restrictions(item).join()
+  return /limitedunique|collectible/i.test(names) ? 'LIMITED U' : /limited/i.test(names) ? 'LIMITED' : null
+}
+export const averagePrice = id => roblox('economy', `/v1/assets/${id}/resale-data`, { lifetime: DAY }).then(found => found?.recentAveragePrice ?? 0, () => 0)
+
+export function grant(userId, item) {
+  const now = Date.now()
+  const give = (type, id, name, assetType) =>
+    run('INSERT OR IGNORE INTO inventory (userId, itemType, itemId, name, assetType, creatorName, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', userId, type, id, name, assetType, item.creatorName ?? '', now)
+  give(item.itemType, item.id, item.name, item.itemType === 'Bundle' ? item.bundleType ?? 1 : item.assetType)
+  for (const part of item.itemType === 'Bundle' ? item.bundledItems ?? [] : []) if (part.type === 'Asset' && part.assetType) give('Asset', part.id, part.name, part.assetType)
 }
 
 // Creator ids belong to Roblox accounts, and the same number here is a different player.
@@ -147,14 +163,10 @@ async function purchase(user, id, body) {
     const { credits } = get('SELECT credits FROM users WHERE id = ?', user.id)
     if (owns(user.id, type, id)) return refused('AlreadyOwned', 'You already own this item.', price, credits)
     if (credits < price) return refused('InsufficientFunds', `You need ${(price - credits).toLocaleString('en')} more credits.`, price, credits)
-    const now = Date.now()
-    const give = (kind, itemId, name, assetType) =>
-      run('INSERT OR IGNORE INTO inventory (userId, itemType, itemId, name, assetType, creatorName, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)', user.id, kind, itemId, name, assetType, item.creatorName ?? '', now)
-    give(type, id, item.name, type === 'Bundle' ? item.bundleType ?? 1 : item.assetType)
-    for (const part of type === 'Bundle' ? item.bundledItems ?? [] : []) if (part.type === 'Asset' && part.assetType) give('Asset', part.id, part.name, part.assetType)
+    grant(user.id, item)
     if (price) {
       run('UPDATE users SET credits = credits - ? WHERE id = ?', price, user.id)
-      run("INSERT INTO transactions (userId, amount, description, createdAt, kind) VALUES (?, ?, ?, ?, 'purchase')", user.id, -price, item.name, now)
+      run("INSERT INTO transactions (userId, amount, description, createdAt, kind) VALUES (?, ?, ?, ?, 'purchase')", user.id, -price, item.name, Date.now())
     }
     return { purchased: true, purchaseResult: 'Purchase transaction success.', reason: 'Success', pending: false, errorMessage: null, productId: id, assetId: id, price, currency: 1, statusCode: 200, balanceAfterSale: credits - price }
   })
@@ -242,7 +254,7 @@ export async function catalogApi(context) {
 }
 
 const pictured = { Asset: 'Asset', AssetThumbnail: 'Asset', BundleThumbnail: 'BundleThumbnail' }
-const placeholder = type => `/brand/placeholder-${{ GameThumbnail: 'wide', Avatar: 'avatar' }[type] ?? 'square'}.png`
+const placeholder = type => `/brand/placeholder-${type === 'GameThumbnail' ? 'wide' : 'square'}.png`
 const pictureSizes = [150, 420]
 const localPicture = url => /^https:\/\/tr\.rbxcdn\.com\/[\w./-]+$/.test(url ?? '') ? url.replace('https://tr.rbxcdn.com', '/cdn/tr') : null
 
@@ -257,7 +269,9 @@ export async function thumbnails(requests) {
   const pictures = new Map((found?.data ?? []).map(picture => [picture.requestId, picture]))
   return items.map(({ requestId, type, id, size }) => {
     const picture = pictures.get(`${pictured[type]}:${id}:${size}`), url = localPicture(picture?.imageUrl)
-    const pending = picture?.state === 'Pending'
-    return { requestId, errorCode: 0, errorMessage: '', targetId: id, state: pending ? 'Pending' : 'Completed', imageUrl: pending ? null : url ?? ((/^avatar/i.test(type) && pictureUrl(id, type)) || placeholder(type)), version: 'TN3' }
+    const avatar = /^avatar/i.test(type), drawn = avatar && pictureUrl(id, type)
+    // An avatar that was never drawn has no picture, and the pages show their own loading state for it.
+    const pending = picture?.state === 'Pending' || (avatar && !drawn)
+    return { requestId, errorCode: 0, errorMessage: '', targetId: id, state: pending ? 'Pending' : 'Completed', imageUrl: pending ? null : url ?? (drawn || placeholder(type)), version: 'TN3' }
   })
 }

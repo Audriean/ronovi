@@ -1,4 +1,4 @@
-import { api, dialog, field, form, h, toast } from '/staff/ui.js'
+import { api, choice, dialog, field, form, h, toast } from '/staff/ui.js'
 
 const root = document.getElementById('ronovi-settings')
 const API = '/api/ronovi/settings'
@@ -33,15 +33,20 @@ function ask(title, fields, label, submit) {
 const password = () => field('Current password', 'password', { type: 'password', autocomplete: 'current-password' })
 const codeField = () => field('6-digit code', 'code', { inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 7 })
 
-function toggle(label, on, name, body = {}) {
-  const input = h('input', { type: 'checkbox', checked: on, onchange: guarded(async () => {
+function toggle(label, on, name, body = {}, about) {
+  const input = h('input', { type: 'checkbox', role: 'switch', checked: on, onchange: guarded(async () => {
     try { await act(name, { ...body, on: input.checked }, 'Saved') } catch (err) { input.checked = on; throw err }
   }) })
-  return h('label', { class: 'rs-check' }, input, label)
+  return h('label', { class: 'rs-switch' }, h('span', {}, label, about && hint(about)), input)
 }
-function select(label, value, options, change, rest = {}) {
-  const input = h('select', { 'aria-label': label, ...rest, onchange: guarded(() => change(input.value)) }, options.map(([key, name]) => h('option', { value: key, selected: key === value }, name)))
-  return h('span', { class: 'rs-select' }, input, icon('chevron-large-down'))
+const select = (label, value, options, change, rest = {}) => h('span', { class: 'rs-select' }, choice({ label, value, options: options.map(([value, label]) => ({ value, label })), onchange: value => Promise.resolve(change(value)).catch(err => toast(err.message, true)), ...rest }))
+// Preferences change the page's look, so it loads again to show them.
+const prefer = async (name, value) => { await api(`${API}/preference`, { name, value }); location.reload() }
+function preference(label, name, about) {
+  const input = h('input', { type: 'checkbox', role: 'switch', checked: state.prefs[name], onchange: guarded(async () => {
+    try { await prefer(name, input.checked) } catch (err) { input.checked = !input.checked; throw err }
+  }) })
+  return h('label', { class: 'rs-switch' }, h('span', {}, h('b', {}, label), hint(about)), input)
 }
 const linkDiscord = go('/auth/discord/link')
 
@@ -58,7 +63,7 @@ function account() {
       row('Discord: ', discord.name ?? 'None', discord.configured && button(discord.name ? 'Change' : 'Add', linkDiscord))),
     card('Email address', text('No email address yet.'), hint("Rovix can't send email yet, so you can't add one.")),
     card('Discord', discord.name
-      ? toggle('Show my Discord name on my profile', discord.shown, 'show-discord')
+      ? [h('div', { class: 'rs-discord' }, discord.picture ? h('img', { src: discord.picture, alt: '' }) : h('i', {}), h('b', {}, discord.name)), toggle('Show my Discord username on my profile', discord.shown, 'show-discord')]
       : [text('No Discord account is linked to your Rovix account.'), discord.configured ? button('Link Discord', linkDiscord) : hint("Discord sign-in isn't set up on this server yet.")]),
     card('Login methods',
       h('div', { class: 'rs-callout' }, icon('fingerprint'),
@@ -119,7 +124,7 @@ function security() {
 
 const privacy = () => [
   card('Friends', toggle('Let other players send me friend requests', state.acceptsRequests, 'friend-requests')),
-  card('Profile', state.discord.name ? toggle('Show my Discord name on my profile', state.discord.shown, 'show-discord') : text('No Discord account is linked.')),
+  card('Profile', state.discord.name ? toggle('Show my Discord username on my profile', state.discord.shown, 'show-discord') : text('No Discord account is linked.')),
 ]
 const notifications = () => [card(null, text("Rovix doesn't send notifications yet."))]
 const payments = () => [card(null, text('No payment methods. Nothing is for sale on Rovix.'))]
@@ -168,17 +173,24 @@ function preferences() {
   }) }, h('span', { style: `background:${dark ? t.dark : t.light}` }), t.name)
   return [
     h('section', { class: 'rs-card rs-split' }, h('div', {}, h('h3', {}, 'Mode'), hint("Your other devices won't be affected.")),
-      select('Mode', state.mode, [['light', 'Light'], ['dark', 'Dark'], ['system', 'Use device setting']], async mode => { await api(`${API}/mode`, { mode }); location.reload() })),
+      select('Mode', state.mode, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], async mode => { await api(`${API}/mode`, { mode }); location.reload() })),
+    card(null, preference('Hide the left menu', 'hideMenu', 'Gives pages more room on a computer. Open the menu with the button at the top left.')),
+    card('Icons', hint('How the icons in the menu look.'), h('div', { class: 'rs-icons', role: 'radiogroup', 'aria-label': 'Icons' }, state.icons.map(name => {
+      const sample = h('span', { 'aria-hidden': 'true' })
+      sample.innerHTML = ['home', 'friends', 'inventory', 'messages'].map(icon => window.rovixIcon(icon, name === 'default' ? 'outline' : name)).join('')
+      return h('button', { type: 'button', role: 'radio', 'aria-checked': String(state.prefs.icons === name), onclick: guarded(() => prefer('icons', name)) }, sample, { default: 'Default', filled: 'Filled', outline: 'Outline', thin: 'Thin', 'two-tone': 'Two-tone' }[name])
+    }))),
     card('App theme', hint('Pick a theme to customize your experience.'), h('div', { class: 'rs-themes' }, swatch(state.themes[0])),
       h('h3', {}, 'More themes'),
       h('div', { class: 'rs-groups' }, ['Dynamic', 'Calm', 'Special'].map(name => h('button', { type: 'button', 'aria-pressed': String(name === group), onclick: () => { group = name; draw() } }, name))),
       h('div', { class: 'rs-themes' }, state.themes.filter(t => t.group === group).map(swatch))),
+    card(null, preference('Christmas Theme', 'christmas', 'Lights and the Christmas logo.'), preference('Snow', 'snow', 'Falling snow on every page.')),
   ]
 }
 
 const TABS = [
-  ['info', 'Account info', account], ['security', 'Security', security], ['privacy', 'Privacy', privacy], ['notifications', 'Notifications', notifications],
-  ['billing', 'Payment methods', payments], ['robux', 'Credits', credits], ['donator', 'Donator', donator], ['browser-preferences', 'Browser preferences', preferences],
+  ['info', 'Account info', account], ['security', 'Security', security], ['privacy', 'Privacy & content maturity', privacy], ['notifications', 'Notifications', notifications],
+  ['billing', 'Payment methods', payments], ['robux', 'Credits', credits], ['donator', 'Badges & Donators', donator], ['browser-preferences', 'Browser preferences', preferences],
 ]
 const NOTICES = {
   linked: ['Your Discord account is linked.'],

@@ -47,8 +47,8 @@ export async function exchange(origin, code, verifier) {
     const { access_token } = await tokenResponse.json()
     const userResponse = await fetch(`${base}/api/v10/users/@me`, { headers: { ...discordAgent, Authorization: `Bearer ${access_token}` }, signal: AbortSignal.timeout(10000) })
     if (!userResponse.ok) return await refused('user lookup', userResponse)
-    const { id, username } = await userResponse.json()
-    return /^\d{1,20}$/.test(id) && username ? { account: { id, name: String(username).slice(0, 64) } } : { failure: 'failed' }
+    const { id, username, avatar } = await userResponse.json()
+    return /^\d{1,20}$/.test(id) && username ? { account: { id, name: String(username).slice(0, 64), avatar: /^(a_)?[0-9a-f]{32}$/.test(avatar) ? avatar : null } } : { failure: 'failed' }
   } catch (err) {
     console.warn('Discord sign-in failed:', err.message)
     return { failure: 'busy' }

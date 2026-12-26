@@ -1,4 +1,5 @@
 (() => {
+  const wanted = document.currentScript.dataset
   const COLORS = ['#e5383b', '#f2b134', '#2f9e5b', '#4a90d9']
   const still = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -75,6 +76,6 @@
     still.addEventListener('change', play)
   }
 
-  lights()
-  snow()
+  if (wanted.lights === 'true') lights()
+  if (wanted.snow === 'true') snow()
 })()

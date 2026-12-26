@@ -1,16 +1,20 @@
 import path from 'node:path'
-import { get, run } from './db.mjs'
+import { get, getMeta, run } from './db.mjs'
 import { ApiError, csrfFor, readJson, sameText } from './http.mjs'
 import * as accounts from './accounts.mjs'
 import * as discord from './discord.mjs'
 import { cdn, cdnHosts, csp, rewrite } from './cdn.mjs'
-import { avatarApi, picture } from './avatar.mjs'
+import { avatarApi } from './avatar.mjs'
+import { communitiesApi, setIcon } from './communities.mjs'
+import { mediaOf, readUpload, serveMedia, uploadLimit } from './media.mjs'
+import { friendsApi, profileApi } from './profile.mjs'
+import { skeleton } from './public/brand/pages/skeleton.js'
 import { renderApi, renderedPicture } from './render.mjs'
 import { findItem } from './catalog.mjs'
 import { festive } from './christmas.mjs'
-import { handleStaff } from './staff.mjs'
+import { downloadLinks, handleStaff } from './staff.mjs'
 import { siteApi } from './site-api.mjs'
-import { handleSettings, modeOf, profileExtras } from './settings.mjs'
+import { handleSettings, modeOf, prefsOf } from './settings.mjs'
 import { needsCode, startChallenge } from './security.mjs'
 
 // Set by the host: preview.mjs reads from disk, cloudflare/worker.mjs from the deployed assets.
@@ -45,12 +49,18 @@ const routes = [
   [/^\/(upgrades\/)?robux$/, 'robux'],
   [/^\/(plus|premium\/membership)$/, 'premium'],
   [/^\/redeem$/, 'redeem'],
-  [/^\/(info\/[a-z-]+|sitemap|giftcards|users\/profile\/edit)$/, 'home'],
+  [/^\/users\/profile\/edit$/, 'profile-edit'],
+  [/^\/(info\/[a-z-]+|sitemap|giftcards)$/, 'note'],
   [/^\/download$/, 'download'],
   [/^\/login\/forgot-password(-or-username)?$/, 'forgot'],
 ]
 // No data behind these yet. /_preview still renders them.
-const noRecords = new Set(['badge', 'game', 'community', 'community-configure'])
+const noRecords = new Set(['badge', 'game', 'community-configure'])
+// Pages written for this site. They use a captured page's header, menu and footer, and public/brand/pages has a script for each.
+const ownPages = {
+  home: 'Home', profile: 'Profile', 'profile-edit': 'Edit profile', avatar: 'Avatar Editor', friends: 'Friends', communities: 'Communities', community: 'Community',
+  'community-create': 'Create Community', download: 'Download', note: 'Rovix',
+}
 const redirects = {
   '/games': '/charts', '/premium': '/plus', '/login': '/', '/newlogin': '/', '/__admin': '/staff',
   '/giftcards-us': '/giftcards', '/signup': '/?mode=signup', '/CreateAccount': '/?mode=signup',
@@ -62,15 +72,25 @@ const types = {
 }
 const escapeHtml = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 
-async function capturePage(origin, name, user, pageId, notReady = false) {
+// The page's own app is swapped for ours, which first shows a skeleton so nothing is ever blank.
+async function ownPage(name, signedIn) {
+  const base = signedIn ? 'communities' : 'notfound-anon'
+  const raw = (await files.capture(`${base}/page.html`)).replace(/<script\b[^>]*data-bundlename="GroupSearch"[^>]*>\s*<\/script>/g, '')
+  const start = raw.indexOf('id="content"'), open = raw.indexOf('>', start) + 1, end = raw.indexOf('</main>', open)
+  return raw.slice(0, open) + `<div id="rovix-page" class="rovix-page rovix-${name}" data-page="${name}">${skeleton(name)}</div></div>` + raw.slice(end)
+}
+
+async function capturePage(origin, name, user, pageId, signedIn = true) {
   const fields = { USERID: user.id, USERNAME: user.username, DISPLAYNAME: user.displayName, PAGEID: pageId, UNIVERSEID: pageId, PAGENAME: 'Rovix' }
   const fill = text => text.replace(/\[\[RBX:([A-Z]+)\]\]/g, (token, key) => key in fields ? escapeHtml(String(fields[key])) : token)
   const [raw, manifest] = await Promise.all([
-    files.capture(`${name}/page.html`),
+    Object.hasOwn(ownPages, name) ? ownPage(name, signedIn) : files.capture(`${name}/page.html`),
     files.capture('manifest.json').then(JSON.parse),
   ])
   const subject = name === 'profile' ? get('SELECT username FROM users WHERE id = ?', Number(pageId)) : null
-  const title = notReady ? 'Rovix' : (manifest[name]?.title ?? 'Rovix').replace('[[RBX:USERNAME]]', () => escapeHtml(subject?.username ?? user.username))
+  const community = name === 'community' ? get('SELECT name FROM communities WHERE id = ?', Number(pageId)) : null
+  const own = name === 'note' ? 'Rovix' : `${subject?.username ?? community?.name ?? ownPages[name]} - Rovix`
+  const title = Object.hasOwn(ownPages, name) ? escapeHtml(own) : (manifest[name]?.title ?? 'Rovix').replace('[[RBX:USERNAME]]', () => escapeHtml(user.username))
   const html = rewrite(raw, origin)
     .replace('data-profile-id="[[RBX:USERID]]"', () => `data-profile-id="${pageId}"`)
     .replace(/<script\b[^>]*\bsrc=["'][^"']*(?:px-cloud\.net|googletagmanager\.com)[^"']*["'][^>]*>\s*<\/script>/gi, '')
@@ -79,9 +99,10 @@ async function capturePage(origin, name, user, pageId, notReady = false) {
     .replace(/href="[^"]*\.ico"/gi, 'href="/brand/favicon.png"')
     .replace(/(<link\b[^>]*rel="apple-touch-icon"[^>]*href=")[^"]*/gi, '$1/brand/app-icon.png')
     .replace(/<head\b[^>]*>/i, tag => `${tag}<script src="/brand/shim.js"></script>`)
-    .replace('</head>', () => '<link rel="stylesheet" href="/brand/brand.css"></head>')
-    .replace('</body>', () => pageScripts(user) + '</body>')
-    .replace(/(<body\b[^>]*\bclass=")(?:([^"]*)\btheme-default\b)?/, (_, start, before = '') => `${start}${before}theme-${user.theme ?? 'default'} ${modeClass[user.mode] ?? modeClass.light} `)
+    .replace(/<title>[\s\S]*?<\/title>/i, tag => Object.hasOwn(ownPages, name) ? `<title>${title}</title>` : tag)
+    .replace('</head>', () => '<link rel="stylesheet" href="/brand/brand.css"><link rel="stylesheet" href="/brand/dialog.css"><link rel="stylesheet" href="/brand/pages/pages.css"></head>')
+    .replace('</body>', () => pageScripts(user, name) + '</body>')
+    .replace(/(<body\b[^>]*\bclass=")(?:([^"]*)\btheme-default\b)?/, (_, start, before = '') => `${start}${before}theme-${user.theme ?? 'default'} ${modeClass[user.mode] ?? modeClass.light} rovix-icons-${prefsOf(user).icons} ${prefsOf(user).hideMenu ? 'rovix-hide-menu ' : ''}`)
   return fill(name === 'settings' ? settingsPage(html) : html)
 }
 
@@ -89,13 +110,17 @@ const modeClass = { light: 'color-mode-light light-theme', dark: 'color-mode-dar
 
 const settingsPage = html => html
   .replace(/<script\b[^>]*data-bundlename="(?:UserSettings|PaymentMethodsSetting)"[^>]*><\/script>/g, '')
-  .replace('<div id="react-user-account-base"></div>', '<div id="ronovi-settings"></div>')
-  .replace('</head>', '<link rel="stylesheet" href="/brand/dialog.css"><link rel="stylesheet" href="/brand/settings.css"></head>')
+  .replace('<div id="react-user-account-base"></div>', `<div id="ronovi-settings">${skeleton('settings')}</div>`)
+  .replace('</head>', '<link rel="stylesheet" href="/brand/settings.css"></head>')
   .replace('</body>', '<script type="module" src="/brand/settings.js"></script></body>')
 
-const pageScripts = user => (user.isStaff ? '<script>window.ronoviStaff = true</script>' : '')
-  + ['brand', 'local', 'home', 'discord', 'economy'].map(name => `<script src="/brand/${name}.js" defer></script>`).join('')
-  + '<script type="module" src="/brand/avatar-page.js"></script>'
+function pageScripts(user, name) {
+  const site = { id: user.id, staff: !!user.isStaff, page: name, background: mediaOf(user.backgroundId), notice: getMeta('notice') || null }
+  return `<script>window.rovix = ${JSON.stringify(site).replaceAll('<', '\\u003c')}</script>`
+    + ['brand', 'icons', 'local', 'discord', 'economy'].map(script => `<script src="/brand/${script}.js" defer></script>`).join('')
+    + '<script type="module" src="/brand/pages/leave.js"></script>'
+    + (Object.hasOwn(ownPages, name) ? `<script type="module" src="/brand/pages/${name}.js"></script>` : '')
+}
 
 async function authPage() {
   const source = (await files.authSource()).replaceAll('\r\n', '\n')
@@ -120,7 +145,7 @@ function send(res, status, type, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', ...headers })
   res.end(body)
 }
-const sendHtml = (res, body, status = 200) => send(res, status, types['.html'], festive(body))
+const sendHtml = (res, body, status = 200, user = null) => send(res, status, types['.html'], festive(body, prefsOf(user)))
 const sendJson = (res, body, status = 200, headers) => send(res, status, types['.json'], JSON.stringify(body), headers)
 const redirect = (res, to) => send(res, 302, 'text/plain', '', { Location: to })
 const safePath = to => typeof to === 'string' && /^\/(?![\/\\])[^\\\s]*$/.test(to) ? to : null
@@ -131,21 +156,27 @@ const isApi = pathname => /^\/(_h|api|v1|v2)\/|^\/my\/settings\/json$/.test(path
 async function api(origin, req, res, url, pathname, user) {
   const { method } = req
   let body = {}
-  if (pathname.startsWith('/api/render/')) return sendJson(res, await renderApi(req, pathname, () => readJson(req, 4 * 1024 * 1024)))
+  if (pathname.startsWith('/api/render/')) return sendJson(res, await renderApi(req, pathname, () => readJson(req, 8 * 1024 * 1024)))
   if (method !== 'GET' && method !== 'HEAD') {
     const expected = csrfFor(accounts.sessionToken(req))
     if ((req.headers.origin && req.headers.origin !== origin) || !sameText(req.headers['x-csrf-token'] ?? '', expected))
       return sendJson(res, { errors: [{ code: 0, message: 'Token Validation Failed' }] }, 403, { 'x-csrf-token': expected })
     if (Number(req.headers['content-length']) > 0 && /json/i.test(req.headers['content-type'] ?? '')) body = await readJson(req)
   }
-  if (pathname.startsWith('/api/staff/')) return sendJson(res, handleStaff(user, method, pathname, url.searchParams, body))
+  if (pathname.startsWith('/api/staff/')) return sendJson(res, await handleStaff(user, method, pathname, url.searchParams, body))
   if (method === 'GET' && pathname === '/api/ronovi/discord')
     return sendJson(res, { configured: discord.configured, pending: user ? null : discord.pending(req)?.name ?? null, linked: user?.discordName ?? null })
-  if (/^\/api\/ronovi\/settings(\/|$)/.test(pathname)) return sendJson(res, await handleSettings({ req, res, method, pathname, body, user }))
-  const avatar = avatarApi({ method, pathname, body, user })
-  if (avatar) return sendJson(res, avatar)
-  const profile = pathname.match(/^\/api\/ronovi\/profile\/(\d{1,15})$/)
-  if (method === 'GET' && profile && user) return sendJson(res, profileExtras(Number(profile[1])))
+  const context = { req, res, method, pathname, query: url.searchParams, body, user }
+  const upload = async limit => { if (!user) throw new ApiError(401, 'Log in first.'); return readUpload(req, limit) }
+  if (method === 'POST' && pathname === '/api/ronovi/settings/background') context.upload = await upload(uploadLimit(user ?? {}))
+  if (/^\/api\/ronovi\/settings(\/|$)/.test(pathname)) return sendJson(res, await handleSettings(context))
+  if (/^\/api\/ronovi\/avatar(\/|$)/.test(pathname)) return sendJson(res, await avatarApi(context))
+  const icon = pathname.match(/^\/api\/ronovi\/communities\/(\d{1,15})\/icon$/)
+  if (method === 'POST' && icon) return sendJson(res, setIcon(icon[1], user, await upload(2 * 1024 * 1024)))
+  if (/^\/api\/ronovi\/communities(\/|$)/.test(pathname)) return sendJson(res, communitiesApi(context))
+  if (pathname.startsWith('/api/ronovi/profile/')) return sendJson(res, await profileApi(context))
+  if (method === 'GET' && pathname === '/api/ronovi/friends') return sendJson(res, friendsApi(context))
+  if (method === 'GET' && pathname === '/api/ronovi/downloads') return sendJson(res, { links: downloadLinks() })
   if (method === 'POST' && pathname === '/v2/login') return sendJson(res, await accounts.login(req, res, body))
   if (method === 'POST' && pathname === '/v1/signup') return sendJson(res, await accounts.signup(req, res, body))
   const result = await siteApi({ req, res, method, pathname, query: url.searchParams, body, user })
@@ -173,7 +204,7 @@ async function discordRoute(origin, req, res, url, pathname, user) {
       return redirect(res, '/?mode=signup' + (attempt.mode === 'login' ? '&discord=new' : ''))
     }
     if (accounts.activeBan(owner.id)) return redirect(res, '/?mode=login&discord=banned')
-    run('UPDATE users SET discordName = ? WHERE id = ?', account.name, owner.id)
+    run('UPDATE users SET discordName = ?, discordAvatar = ? WHERE id = ?', account.name, account.avatar ?? null, owner.id)
     // Signing in with Discord already proves what a Discord code would.
     if (owner.twoStep === 'app' && needsCode(req, owner)) {
       await startChallenge(res, owner)
@@ -209,7 +240,7 @@ async function route(origin, req, res) {
   }
 
   const rendered = renderedPicture(pathname)
-  if (rendered) return send(res, 200, 'image/png', rendered, { 'Cache-Control': 'public, max-age=31536000, immutable' })
+  if (rendered) return send(res, 200, rendered.type, rendered.body, { 'Cache-Control': 'public, max-age=31536000, immutable' })
   if (path.extname(pathname) in types && !pathname.startsWith('/_preview')) {
     const body = await files.asset(pathname)
     if (body) return send(res, 200, types[path.extname(pathname)], body)
@@ -217,15 +248,15 @@ async function route(origin, req, res) {
     return send(res, 404, 'text/plain', 'Not found')
   }
 
-  const drawing = picture(pathname)
-  if (drawing) return send(res, 200, 'image/svg+xml', drawing, { 'Cache-Control': 'public, max-age=31536000, immutable' })
+  const media = serveMedia(pathname, req.headers.range)
+  if (media) return send(res, media.status, media.type, media.body, media.headers)
 
   if (redirects[pathname]) return redirect(res, redirects[pathname])
   if (pathname === '/') return user ? redirect(res, '/home') : sendHtml(res, await authPage())
   if (pathname === '/_preview') return sendHtml(res, await indexPage())
   if (pathname === '/staff') {
     if (!user) return redirect(res, '/?mode=login&returnUrl=/staff')
-    if (user.isStaff) return sendHtml(res, await files.asset('/staff/index.html'))
+    if (user.isStaff) return sendHtml(res, await files.asset('/staff/index.html'), 200, user)
   }
 
   const own = user && pathname.match(/^\/users\/(profile|inventory|favorites)$/)?.[1]
@@ -233,13 +264,14 @@ async function route(origin, req, res) {
 
   const pageId = pathname.match(/\/(\d+)/)?.[1] ?? String(user?.id ?? 1)
   const named = pathname.match(/^\/_preview\/([a-z-]+)$/)?.[1]
-  if (named) return sendHtml(res, await capturePage(origin, named, user ?? previewUser, pageId))
+  if (named) return sendHtml(res, await capturePage(origin, named, user ?? previewUser, pageId), 200, user)
   const name = routes.find(([pattern]) => pattern.test(pathname))?.[1]
   if (name && !user && !['forgot', 'download'].includes(name)) return redirect(res, '/?mode=login&returnUrl=' + encodeURIComponent(pathname))
   const listed = name === 'item' || name === 'bundle'
   const missing = noRecords.has(name) || (listed && await findItem(name === 'item' ? 'Asset' : 'Bundle', Number(pageId)).then(item => !item, () => false)) || (/^\/users\/\d+\//.test(pathname) && !get('SELECT 1 FROM users WHERE id = ?', Number(pageId)))
-  if (name && !missing) return sendHtml(res, await capturePage(origin, name, user ?? previewUser, pageId, name === 'home' && pathname !== '/home'))
-  return sendHtml(res, await capturePage(origin, user ? 'notfound' : 'notfound-anon', user ?? previewUser, pageId), 404)
+    || (name === 'community' && !get('SELECT 1 FROM communities WHERE id = ?', Number(pageId)))
+  if (name && !missing) return sendHtml(res, await capturePage(origin, name, user ?? previewUser, pageId, !!user), 200, user)
+  return sendHtml(res, await capturePage(origin, user ? 'notfound' : 'notfound-anon', user ?? previewUser, pageId), 404, user)
 }
 
 export const handle = (origin, req, res) => route(origin, req, res).catch(err => {

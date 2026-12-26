@@ -1,10 +1,6 @@
 (() => {
   const page = location.pathname.replace(/\/$/, '').toLowerCase()
-  const UNAVAILABLE = {
-    '/giftcards': "Gift cards aren't available yet.",
-    '/communities/create': "You can't create communities yet.",
-    '/groups/create': "You can't create communities yet.",
-  }
+  const site = window.rovix ?? {}
 
   function watch(root, update) {
     new MutationObserver(update).observe(root, { childList: true, subtree: true })
@@ -18,35 +14,67 @@
     return node
   }
 
-  const ICONS = {
-    download: '<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M4 20h16"/>',
-    staff: '<path d="M12 3l7.5 3v5.5c0 4.5-3 7.800-7.5 9.5-4.5-1.700-7.5-5-7.5-9.5V6z"/><path d="M9 12l2.200 2.200L15.200 10"/>',
-  }
-  // Adds the menu entries the captured page doesn't have, copying the look of the last one it does.
-  function addMenuLinks() {
+  const ICONS = { house: 'home', person: 'profile', 'roblox-plus': 'plus', 'speech-bubble-align-center': 'messages', 'two-people': 'friends', 'person-standing': 'avatar', backpack: 'inventory', 'hand-two-arrows-horizontal': 'trade', 'three-people': 'communities' }
+  const style = document.body.className.match(/rovix-icons-([a-z-]+)/)?.[1] ?? 'default'
+  const draw = (node, name) => { node.dataset.rovixIcon = name; node.innerHTML = window.rovixIcon(name, style) }
+
+  // The menu comes from the captured page. This adds the entries it doesn't have, the chosen icons and the player's background.
+  function dressMenu() {
     const menu = document.getElementById('left-navigation-container')
-    if (!menu || menu.querySelector('.ronovi-menu-link')) return
+    if (!menu) return
+    if (style !== 'default') for (const icon of menu.querySelectorAll('.icon:not([data-rovix-icon])')) {
+      const name = ICONS[[...icon.classList].find(name => name.startsWith('icon-regular-'))?.slice(13)]
+      if (name) draw(icon, name)
+    }
+    const profile = menu.querySelector('li:first-child > a[href*="/users/profile"]')
+    if (profile && site.background && !profile.querySelector('.rovix-menu-background')) {
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches, media = document.createElement(site.background.video ? 'video' : 'img')
+      if (site.background.video) Object.assign(media, { muted: true, loop: true, autoplay: !still, playsInline: true })
+      else media.alt = ''
+      media.src = site.background.url
+      media.className = 'rovix-menu-background'
+      profile.classList.add('rovix-has-background')
+      profile.prepend(media)
+    }
+    if (menu.querySelector('.ronovi-menu-link')) return
     const last = [...menu.querySelectorAll('li')].findLast(item => /\/(communities|groups)/.test(item.querySelector('a')?.getAttribute('href')))
     if (!last) return
-    const links = [['Download', '/download', 'download'], ...window.ronoviStaff ? [['Staff panel', '/staff', 'staff']] : []]
+    const links = [['Download', '/download', 'download'], ...site.staff ? [['Staff panel', '/staff', 'staff']] : []]
     last.after(...links.map(([name, href, icon]) => {
-      const item = last.cloneNode(true)
-      const link = item.querySelector('a')
+      const item = last.cloneNode(true), link = item.querySelector('a')
       item.classList.add('ronovi-menu-link')
-      for (const node of item.querySelectorAll('[id]')) node.removeAttribute('id')
-      link.removeAttribute('id')
-      link.removeAttribute('aria-current')
+      for (const node of [link, ...item.querySelectorAll('[id]')]) node.removeAttribute('id')
       link.href = href
+      // The copied entry can be the highlighted one.
+      link.classList.toggle('bg-shift-200', page === href)
+      page === href ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current')
       const words = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
       let first = true
       while (words.nextNode()) if (words.currentNode.nodeValue.trim()) { words.currentNode.nodeValue = first ? name : ''; first = false }
-      const old = link.querySelector('[class*="icon-"], svg')
       const drawing = document.createElement('span')
       drawing.className = 'ronovi-menu-icon'
-      drawing.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>`
+      draw(drawing, icon)
+      const old = link.querySelector('.icon, svg')
       old ? old.replaceWith(drawing) : link.prepend(drawing)
       return item
     }))
+  }
+
+  // A message from staff, shown on every page until the player closes it.
+  function addNotice() {
+    const content = document.getElementById('content')
+    let closed
+    try { closed = localStorage.getItem('rovix-notice') } catch {}
+    if (!content || !site.notice || closed === site.notice) return
+    const bar = document.createElement('div'), close = document.createElement('button'), text = document.createElement('p')
+    bar.className = 'rovix-notice'
+    text.textContent = site.notice
+    close.type = 'button'
+    close.setAttribute('aria-label', 'Close')
+    close.textContent = '\u00d7'
+    close.addEventListener('click', () => { bar.remove(); try { localStorage.setItem('rovix-notice', site.notice) } catch {} })
+    bar.append(text, close)
+    content.before(bar)
   }
 
   // Counts friend requests, the only thing the site can notify a player about so far.
@@ -55,7 +83,8 @@
     if (!credits || document.querySelector('.ronovi-bell')) return
     const item = document.createElement('li')
     item.className = 'navbar-icon-item'
-    item.innerHTML = '<a class="ronovi-bell" href="/users/friends#!/friend-requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2 2 0 0 0 4 0"/></svg></a>'
+    item.innerHTML = '<a class="ronovi-bell" href="/users/friends#requests"></a>'
+    item.firstChild.innerHTML = window.rovixIcon('bell', style === 'default' ? 'outline' : style)
     item.firstChild.setAttribute('aria-label', `Friend requests: ${count}`)
     if (count) {
       const badge = document.createElement('b')
@@ -86,87 +115,15 @@
     })
   }
 
-  async function save(method, path, body) {
-    const send = token => fetch(path, { method, headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify(body) })
-    let res = await send('')
-    if (res.status === 403) res = await send(res.headers.get('x-csrf-token') ?? '')
-    if (!res.ok) throw new Error((await res.json().catch(() => null))?.errors?.[0]?.message ?? 'Something went wrong. Try again.')
-  }
-
-  async function editProfile(content) {
-    const form = document.createElement('form')
-    form.className = 'ronovi-edit'
-    form.innerHTML = `<h1>Edit profile</h1>
-      <label>Display name<input class="form-control input-field" name="name" maxlength="20" required></label>
-      <label>Bio<textarea class="form-control input-field" name="about" maxlength="1000" rows="6"></textarea></label>
-      <p role="alert"></p>
-      <div><button class="btn-primary-md" type="submit">Save</button> <a class="btn-control-md" href="/users/profile">Cancel</a></div>`
-    content.replaceChildren(form)
-    const { name, about } = form.elements
-    const alert = form.querySelector('[role=alert]')
-    const button = form.querySelector('button')
-    button.disabled = true
-    try {
-      const me = await fetch('/_h/users/v1/users/authenticated').then(res => res.json())
-      name.value = me.displayName
-      about.value = (await fetch('/_h/users/v1/description').then(res => res.json())).description
-      button.disabled = false
-      form.addEventListener('submit', async event => {
-        event.preventDefault()
-        button.disabled = true
-        alert.textContent = ''
-        try {
-          await save('PATCH', `/_h/users/v1/users/${me.id}/display-names`, { newDisplayName: name.value })
-          await save('POST', '/_h/users/v1/description', { description: about.value })
-          location.href = '/users/profile'
-        } catch (err) {
-          alert.textContent = err.message
-          button.disabled = false
-        }
-      })
-    } catch {
-      alert.textContent = "Your profile couldn't load. Refresh to try again."
-    }
-  }
-
   function localLinks() {
     for (const link of document.querySelectorAll('a[href^="https://www.roblox.com/"]')) {
       link.href = link.pathname + link.search + link.hash
     }
   }
 
-  async function profileExtras(id) {
-    const res = await fetch(`/api/ronovi/profile/${id}`)
-    if (!res.ok) return
-    const { font, discord, badges } = await res.json()
-    const extras = document.createElement('div')
-    extras.className = 'ronovi-extras'
-    for (const badge of badges) {
-      const item = document.createElement('span')
-      const image = document.createElement('img')
-      image.src = badge.image
-      image.alt = ''
-      item.append(image, badge.name)
-      extras.append(item)
-    }
-    if (discord) {
-      const item = document.createElement('span')
-      item.textContent = `Discord: ${discord}`
-      extras.append(item)
-    }
-    watch(document.body, () => {
-      const name = document.getElementById('profile-header-title-container-name')
-      if (!name) return
-      if (name.dataset.font !== font) name.dataset.font = font
-      const header = name.closest('.user-profile-header')
-      if (extras.hasChildNodes() && header && !extras.isConnected) header.append(extras)
-    })
-  }
-
-  const profileId = page.match(/^\/users\/(\d+)\/profile$/)?.[1]
-  if (profileId) profileExtras(profileId)
+  addNotice()
   watch(document.body, localLinks)
-  watch(document.body, addMenuLinks)
+  watch(document.body, dressMenu)
   watch(document.body, hideAgeLabel)
   watch(document.body, unlinkCreators)
   const item = page.match(/^\/(catalog|bundles)\/(\d+)/)
@@ -178,13 +135,7 @@
   const content = document.getElementById('content')
   if (!content) return
 
-  if (page === '/users/profile/edit') {
-    editProfile(content)
-  } else if (UNAVAILABLE[page]) {
-    content.replaceChildren(note(UNAVAILABLE[page]))
-  } else if (page.startsWith('/info/') || page === '/sitemap') {
-    content.replaceChildren(note('Nothing here yet.'))
-  } else if (page === '/charts') {
+  if (page === '/charts') {
     const empty = note('No games yet.')
     watch(content, () => {
       if (!empty.isConnected) content.append(empty)

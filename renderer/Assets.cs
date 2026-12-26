@@ -4,23 +4,71 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 // Downloads Roblox item files and makes them readable for a 2016 RCCService. Kept to C# 5 for Windows PowerShell.
 public static class RovixAssets
 {
     const int MaxSize = 30 * 1024 * 1024;
 
-    // Returns null when Roblox doesn't give the file out, and throws when it couldn't be asked.
-    public static byte[] Download(long id)
+    // Downloads the files that aren't in the folder yet, a few at a time, and returns the ids that are there.
+    // An empty file remembers for a day that Roblox doesn't give one out. Its name differs with a key, so adding a key tries again.
+    public static long[] Fetch(long[] ids, string folder, string key)
     {
-        var request = (HttpWebRequest)WebRequest.Create("https://assetdelivery.roblox.com/v1/asset/?id=" + id);
+        ServicePointManager.DefaultConnectionLimit = 16;
+        var ready = new bool[ids.Length];
+        try
+        {
+            Parallel.For(0, ids.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+            {
+                var file = Path.Combine(folder, ids[i].ToString());
+                var none = file + (string.IsNullOrEmpty(key) ? ".none" : ".refused");
+                if (File.Exists(file)) { ready[i] = true; return; }
+                if (File.Exists(none) && File.GetLastWriteTimeUtc(none) > DateTime.UtcNow.AddDays(-1)) return;
+                var data = Download(ids[i], key);
+                if (data == null) { File.WriteAllBytes(none, new byte[0]); return; }
+                var part = file + "." + Guid.NewGuid().ToString("N");
+                File.WriteAllBytes(part, data);
+                try { File.Move(part, file); } catch (IOException) { File.Delete(part); }
+                ready[i] = true;
+            });
+        }
+        catch (AggregateException errors) { throw errors.Flatten().InnerExceptions[0]; }
+        var found = new List<long>();
+        for (var i = 0; i < ids.Length; i++) if (ready[i]) found.Add(ids[i]);
+        return found.ToArray();
+    }
+
+    // Returns null when Roblox doesn't give the file out, and throws when it couldn't be asked.
+    static byte[] Download(long id, string key)
+    {
+        var data = Request("https://assetdelivery.roblox.com/v1/asset/?id=" + id, null);
+        if (data == null && !string.IsNullOrEmpty(key))
+        {
+            // With a key, Roblox answers with a temporary address for the file.
+            var answer = Request("https://apis.roblox.com/asset-delivery-api/v1/assetId/" + id, key);
+            var match = answer == null ? Match.Empty : Regex.Match(Encoding.UTF8.GetString(answer), "\"location\"\\s*:\\s*\"(https:[^\"]+)\"");
+            if (match.Success) data = Request(Regex.Unescape(match.Groups[1].Value), null);
+        }
+        return data == null ? null : Convert(data);
+    }
+
+    static byte[] Request(string address, string key)
+    {
+        var request = (HttpWebRequest)WebRequest.Create(address);
         request.Timeout = 20000;
         request.ReadWriteTimeout = 20000;
+        if (key != null)
+        {
+            request.Headers["x-api-key"] = key;
+            request.AllowAutoRedirect = false;
+        }
         try
         {
             using (var response = request.GetResponse())
             using (var stream = response.GetResponseStream())
-                return Convert(Unzip(ReadAll(stream)));
+                return Unzip(ReadAll(stream));
         }
         catch (WebException error)
         {

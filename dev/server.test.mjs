@@ -99,6 +99,11 @@ class Browser {
     if (res.status === 403 && res.headers.get('x-csrf-token')) { this.csrf = res.headers.get('x-csrf-token'); res = await send() }
     return { status: res.status, ...await res.json() }
   }
+  async upload(url, body) {
+    await this.post('/api/ronovi/settings/mode', { mode: 'dark' })
+    const res = await this.request(url, { method: 'POST', body, headers: { 'content-type': 'application/octet-stream', 'x-csrf-token': this.csrf } })
+    return { status: res.status, ...await res.json() }
+  }
   set(name, body) { return this.post(`/api/ronovi/settings/${name}`, body) }
   settings() { return this.json('/api/ronovi/settings') }
   login(name, password = 'correct horse') { return this.post('/v2/login', { cvalue: name, password }) }
@@ -342,7 +347,7 @@ test('donator tiers pay once and unlock their perks', async () => {
   assert.deepEqual([(await profile()).font, (await profile()).badges.map(b => b.name), (await profile()).discord], ['Serif', ['Insane Donator'], null])
   await browser.set('badge', { id: 'donator', on: false })
   await browser.set('show-discord', { on: true })
-  assert.deepEqual([(await profile()).badges, (await profile()).discord], [[], 'tieruser'])
+  assert.deepEqual([(await profile()).badges, (await profile()).discord], [[], { name: 'tieruser', picture: null }])
 })
 
 test('username changes, themes and friend request privacy', async () => {
@@ -444,20 +449,17 @@ test('players dress their avatar with items they own', async () => {
   for (const [item, price, itemType] of [[500, 40], [500, 0, 'Bundle']]) assert.equal((await browser.post(`/_h/economy/v1/purchases/products/${item}`, { expectedPrice: price, itemType })).purchased, true)
   const { colors, owned } = await browser.json('/api/ronovi/avatar')
   assert.deepEqual(owned.map(item => item.id).sort(), [500, 600])
-  const headshot = async () => (await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].imageUrl
-  const before = await headshot()
-
   assert.equal((await browser.post('/api/ronovi/avatar', { colors: { ...colors, head: '#ff0000' }, worn: [500, 600] })).status, 200)
   const shown = await staff.json(`/api/ronovi/avatar/${id}`)
   assert.deepEqual([shown.colors.head, shown.worn.map(item => item.name), shown.owned], ['#ff0000', ['Test Hat', 'Test Arm'], undefined])
-  assert.notEqual(await headshot(), before)
-  const image = await browser.request(await headshot())
-  assert.equal(image.headers.get('content-type'), 'image/svg+xml')
-  assert.match(await image.text(), /#ff0000/)
 
   assert.equal((await browser.post('/api/ronovi/avatar', { colors, worn: [501] })).status, 400)
   assert.equal((await browser.post('/api/ronovi/avatar', { colors: { ...colors, head: 'red"/>' }, worn: [] })).status, 400)
-  assert.equal((await browser.request('/avatar/head-zz.svg')).status, 404)
+
+  const { outfits: [outfit] } = await browser.post('/api/ronovi/avatar/outfits', { name: 'Red' })
+  await browser.post('/api/ronovi/avatar', { colors, worn: [] })
+  assert.equal((await staff.post(`/api/ronovi/avatar/outfits/${outfit.id}/wear`, {})).status, 404)
+  assert.equal((await browser.post(`/api/ronovi/avatar/outfits/${outfit.id}/wear`, {})).colors.head, '#ff0000')
   assert.equal((await browser.json(`/api/ronovi/avatar/${id}`)).worn.length, 2)
   assert.equal((await new Browser().request(`/api/ronovi/avatar/${id}`)).status, 401)
 })
@@ -472,7 +474,8 @@ test('avatars are drawn by the render program', async () => {
   const look = await browser.json('/api/ronovi/avatar')
   assert.equal(look.picture.waiting, true)
   const saved = await browser.post('/api/ronovi/avatar', { colors: { ...look.colors, torso: '#123456' }, worn: [] })
-  assert.match(saved.picture.url, /\.svg$/)
+  assert.equal(saved.picture.url, null)
+  assert.equal((await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].state, 'Pending')
 
   assert.equal((await render('next', {}, 'wrong')).status, 401)
   let job
@@ -487,7 +490,98 @@ test('avatars are drawn by the render program', async () => {
   const shown = await browser.request(picture.url)
   assert.deepEqual([shown.status, shown.headers.get('content-type')], [200, 'image/png'])
   assert.equal(Buffer.from(await shown.arrayBuffer()).toString('base64'), png)
-  assert.match((await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].imageUrl, /-head\.png$/)
+  assert.match((await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].imageUrl, /-head\.png\?\d+$/)
+
+  // Until the next look is drawn, everyone keeps seeing this one, and the editor's request waits for the new picture.
+  const next = await browser.post('/api/ronovi/avatar', { colors: { ...look.colors, torso: '#654321' }, worn: [] })
+  assert.deepEqual([next.picture.waiting, next.picture.url], [true, picture.url])
+  const waiting = browser.json('/api/ronovi/avatar/picture')
+  do job = (await render('next', { version: 2 })).job; while (job.colors.torso !== '#654321')
+  await render('done', { id: job.id, body: png, head: png, missing: [] })
+  const drawn = (await waiting).picture
+  assert.deepEqual([drawn.waiting, drawn.url === picture.url], [false, false])
+
+  const spin = browser.json(`/api/ronovi/avatar/${id}/spin`)
+  do job = (await render('next', { version: 2 })).job; while (!job.frames)
+  assert.equal((await render('done', { id: job.id, frames: [png] })).status, 400)
+  await render('done', { id: job.id, frames: Array(job.frames).fill(png) })
+  const frames = await browser.json((await spin).url)
+  assert.deepEqual([frames.length, frames[0]], [24, png])
+})
+
+test('everyone joins the site community, and players run their own', async () => {
+  const api = '/api/ronovi/communities'
+  const one = await player('ClubOne', '905'), two = await player('ClubTwo', '906'), staff = await owner()
+  const { mine: [site] } = await one.browser.json(api)
+  assert.deepEqual([site.name, site.verified, site.role], ['Rovix Community', true, 'Member'])
+  assert.equal((await one.browser.post(`${api}/${site.id}/announce`, { text: 'x' })).status, 403)
+
+  const { id } = await one.browser.post(api, { name: 'Test Club', description: 'Hi' })
+  assert.equal((await two.browser.post(api, { name: 'test club' })).status, 400)
+  assert.equal((await two.browser.post(`${api}/${id}/post`, { text: 'Hello' })).status, 403)
+  await two.browser.post(`${api}/${id}/join`, {})
+  assert.equal((await two.browser.post(`${api}/${id}/post`, { text: 'Hello' })).status, 200)
+  const { posts: [post], members } = await one.browser.json(`${api}/${id}`)
+  assert.deepEqual([post.text, post.author.username, members], ['Hello', 'ClubTwo', 2])
+  assert.equal((await two.browser.post(`${api}/${id}/edit`, { name: 'Mine now' })).status, 403)
+  assert.equal((await one.browser.post(`${api}/${id}/remove`, { id: two.id })).status, 200)
+  assert.equal((await one.browser.request(`/communities/${id}`)).status, 200)
+  assert.equal((await one.browser.post('/api/staff/communities/delete', { id, reason: 'x' })).status, 403)
+  assert.equal((await staff.post('/api/staff/communities/delete', { id: site.id, reason: 'x' })).status, 400)
+  assert.equal((await staff.post('/api/staff/communities/delete', { id, reason: 'Test' })).status, 200)
+  assert.equal((await one.browser.request(`/communities/${id}`)).status, 404)
+})
+
+test('backgrounds take pictures from everyone and videos from staff', async () => {
+  const { browser, id } = await player('Backdrop', '907'), staff = await owner()
+  const upload = (who, bytes) => who.upload('/api/ronovi/settings/background', bytes)
+  const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(1.5 * 1024 * 1024, 7)]), video = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(3000, 1)])
+  assert.equal((await upload(browser, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'))).status, 400)
+  assert.equal((await upload(browser, video)).status, 403)
+  assert.equal((await upload(browser, gif)).status, 200)
+  const { background } = await staff.json(`/api/ronovi/profile/${id}`)
+  const whole = await browser.request(background.url)
+  assert.equal(whole.headers.get('content-type'), 'image/gif')
+  assert.ok(Buffer.from(await whole.arrayBuffer()).equals(gif))
+  const part = await browser.request(background.url, { headers: { range: 'bytes=1048570-1048585' } })
+  assert.deepEqual([part.status, part.headers.get('content-range'), (await part.arrayBuffer()).byteLength], [206, `bytes 1048570-1048585/${gif.length}`, 16])
+  assert.equal((await upload(staff, video)).background.video, true)
+  await staff.post(`/api/staff/players/${id}/remove-background`, {})
+  assert.equal((await browser.request(background.url)).status, 404)
+})
+
+test('profiles, friends, preferences and the site settings of staff', async () => {
+  const { browser, id } = await player('Fresh', '908'), staff = await owner()
+  await browser.post('/api/ronovi/profile/status', { status: ' Hey  there ' })
+  await browser.post('/api/ronovi/settings/about', { about: 'About me' })
+  const seen = await staff.json(`/api/ronovi/profile/${id}`)
+  assert.deepEqual([seen.status, seen.about, seen.online, seen.own, seen.friendship, seen.communities.length], ['Hey there', 'About me', true, false, 'NotFriends', 1])
+  await staff.post(`/_h/friends/v1/users/${id}/request-friendship`, {})
+  assert.equal((await browser.json('/api/ronovi/friends?list=requests')).people[0].username, 'Rovix')
+  assert.equal((await staff.request(`/api/ronovi/friends?id=${id}&list=requests`)).status, 404)
+
+  assert.equal((await browser.post('/api/ronovi/settings/preference', { name: 'icons', value: 'pixel' })).status, 400)
+  await browser.post('/api/ronovi/settings/preference', { name: 'icons', value: 'filled' })
+  await browser.post('/api/ronovi/settings/preference', { name: 'christmas', value: false })
+  await browser.post('/api/ronovi/settings/preference', { name: 'snow', value: false })
+  await staff.post('/api/staff/notice', { text: '</script><b>Hi' })
+  const page = await (await browser.request('/home')).text()
+  assert.match(page, /rovix-icons-filled/)
+  assert.doesNotMatch(page, /christmas\/|<\/script><b>Hi/)
+  await staff.post('/api/staff/notice', { text: '' })
+
+  assert.equal((await staff.post('/api/staff/downloads', { windows: 'javascript:alert(1)' })).status, 400)
+  await staff.post('/api/staff/downloads', { windows: 'https://example.com/app.exe' })
+  assert.equal((await browser.json('/api/ronovi/downloads')).links.windows, 'https://example.com/app.exe')
+
+  assert.equal((await staff.post(`/api/staff/players/${id}/give-item`, { id: 500, type: 'Asset' })).status, 200)
+  assert.equal((await staff.json(`/api/staff/players/${id}`)).inventory[0].name, 'Test Hat')
+  assert.equal((await browser.json(`/api/ronovi/profile/${id}/items`)).worn.length, 0)
+  await staff.post(`/api/staff/players/${id}/take-item`, { id: 500, type: 'Asset' })
+  await staff.post(`/api/staff/players/${id}/end-sessions`, {})
+  assert.equal((await browser.request('/api/ronovi/avatar')).status, 401)
+  const overview = await staff.json('/api/staff/overview')
+  assert.deepEqual([overview.signups.length, overview.signups.at(-1).count], [14, overview.newToday])
 })
 
 test('messages arrive, can be sorted, and stay private', async () => {
