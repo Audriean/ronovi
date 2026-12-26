@@ -584,6 +584,16 @@ test('profiles, friends, preferences and the site settings of staff', async () =
   assert.deepEqual([overview.signups.length, overview.signups.at(-1).count], [14, overview.newToday])
 })
 
+test('answers that never need the database are sent without it', async () => {
+  const { fixedAnswer } = await import('./fixed.mjs')
+  const { browser } = await player('Quiet', '909')
+  for (const [method, path] of [['POST', '/_h/apis/experience-signals-ingest/public/v1/events/single'], ['GET', '/_h/apis/guac-v2/v1/bundles/footer-ui'], ['GET', '/_h/locale/v1/locales']])
+    assert.equal((await fixedAnswer(method, path, async () => ({}))).status, 200, path)
+  for (const path of ['/home', '/api/ronovi/avatar', '/_h/economy/v1/users/1/currency', '/_h/friends/v1/user/friend-requests/count', '/staff'])
+    assert.equal(await fixedAnswer('GET', path, async () => ({})), undefined, path)
+  assert.deepEqual(await browser.json('/_h/trades/v1/trades/inbound/count'), { count: 0 })
+})
+
 test('messages arrive, can be sorted, and stay private', async () => {
   const mail = '/_h/privatemessages/v1/messages'
   const one = await player('MailOne', '903'), two = await player('MailTwo', '904'), staff = await owner()
