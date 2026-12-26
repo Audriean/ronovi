@@ -50,6 +50,28 @@
     }))
   }
 
+  // Counts friend requests, the only thing the site can notify a player about so far.
+  function addBell(count) {
+    const credits = document.getElementById('navbar-robux')
+    if (!credits || document.querySelector('.ronovi-bell')) return
+    const item = document.createElement('li')
+    item.className = 'navbar-icon-item'
+    item.innerHTML = '<a class="ronovi-bell" href="/users/friends#!/friend-requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2 2 0 0 0 4 0"/></svg></a>'
+    item.firstChild.setAttribute('aria-label', `Friend requests: ${count}`)
+    if (count) {
+      const badge = document.createElement('b')
+      badge.textContent = count > 99 ? '99+' : count
+      item.firstChild.append(badge)
+    }
+    credits.before(item)
+  }
+
+  // Rovix has no age checks, so the label would always say the same thing.
+  function hideAgeLabel() {
+    for (const node of document.querySelectorAll('#left-navigation-container li:first-child span, #left-navigation-container li:first-child div'))
+      if (!node.children.length && node.textContent.trim() === 'Unchecked') (node.closest('[class*="badge"], [class*="chip"]') ?? node.parentElement).hidden = true
+  }
+
   async function save(method, path, body) {
     const send = token => fetch(path, { method, headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify(body) })
     let res = await send('')
@@ -131,6 +153,10 @@
   if (profileId) profileExtras(profileId)
   watch(document.body, localLinks)
   watch(document.body, addMenuLinks)
+  watch(document.body, hideAgeLabel)
+  if (document.getElementById('header')) fetch('/_h/friends/v1/user/friend-requests/count').then(res => res.ok ? res.json() : null).then(found => {
+    if (found) watch(document.body, () => addBell(found.count))
+  }).catch(() => {})
 
   const content = document.getElementById('content')
   if (!content) return

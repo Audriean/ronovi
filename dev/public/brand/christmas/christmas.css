@@ -1,7 +1,7 @@
 /* Loaded after brand.css. The full-page layers never take clicks. */
 .christmas-snow { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
-.christmas-lights { position: fixed; left: 0; right: 0; z-index: 1019; height: 22px; pointer-events: none; overflow: hidden; }
-.christmas-lights svg { display: block; height: 22px; }
+.christmas-lights { position: fixed; left: 0; right: 0; z-index: 1019; height: 11px; pointer-events: none; overflow: hidden; }
+.christmas-lights svg { display: block; height: 11px; }
 .christmas-lights path { fill: none; stroke: #234d35; stroke-width: 1.5; }
 .christmas-lights circle { animation: christmas-glow 3s ease-in-out infinite; }
 .christmas-lights circle:nth-of-type(3n+2) { animation-delay: -1s; }
@@ -10,6 +10,9 @@
 
 .icon-logo, .icon-logo-r, .icon-nav-logo,
 .dark-theme :is(.icon-logo, .icon-logo-r, .icon-nav-logo) { background-image: url(/brand/christmas/icon.png) !important; }
+@media (min-width: 992px) {
+  .dark-theme .rbx-header .icon-logo { background-image: url(/brand/christmas/wordmark.png) !important; }
+}
 img[src*="roblox_logo"] { content: url(/brand/christmas/wordmark.png); }
 
 body .backdrop { background: radial-gradient(ellipse at 50% 0, #6d1a1c, #351b16 65%, #21100d); }

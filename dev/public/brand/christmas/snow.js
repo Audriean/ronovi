@@ -16,10 +16,10 @@
       box.dataset.count = count
       let wire = 'M0 0', bulbs = ''
       for (let i = 0; i < count; i++) {
-        wire += ` q${STEP / 2} 16 ${STEP} 0`
-        bulbs += `<circle cx="${i * STEP + STEP / 2}" cy="12" r="4" fill="${COLORS[i % COLORS.length]}"/>`
+        wire += ` q${STEP / 2} 8 ${STEP} 0`
+        bulbs += `<circle cx="${i * STEP + STEP / 2}" cy="6" r="3" fill="${COLORS[i % COLORS.length]}"/>`
       }
-      box.innerHTML = `<svg width="${count * STEP}" height="22"><path d="${wire}"/>${bulbs}</svg>`
+      box.innerHTML = `<svg width="${count * STEP}" height="11"><path d="${wire}"/>${bulbs}</svg>`
     }
     draw()
     document.body.append(box)
