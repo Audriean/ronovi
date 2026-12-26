@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { cdnHosts, csp, localize } from '../dev/cdn.mjs'
+import { cdnHosts, csp, localize, sourceOf } from '../dev/cdn.mjs'
 import { fixedAnswer } from '../dev/fixed.mjs'
 import { useStorage } from './sqlite.mjs'
 
@@ -32,9 +32,9 @@ async function cdn(url, key, rest, ctx) {
   const cacheKey = url.origin + url.pathname
   const cached = await caches.default.match(cacheKey)
   if (cached) return cached
-  const source = await fetch(`https://${cdnHosts[key]}/${rest}`, { signal: AbortSignal.timeout(20000) })
+  const source = await fetch(sourceOf(key, rest), { signal: AbortSignal.timeout(20000) })
   const type = source.headers.get('content-type') ?? 'application/octet-stream'
-  const headers = { 'Content-Type': source.ok ? type : 'text/plain', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': source.ok ? `public, max-age=${DAY}` : 'no-store' }
+  const headers = { 'Content-Type': source.ok ? type : 'text/plain', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': source.ok ? `public, max-age=${key === 'discord' ? 30 * DAY : DAY}` : 'no-store' }
   if (!source.ok) return new Response('', { status: source.status, headers })
   const response = new Response(/javascript|css|json/.test(type) ? localize(await source.text(), url.origin) : source.body, { headers })
   ctx.waitUntil(caches.default.put(cacheKey, response.clone()))

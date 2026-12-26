@@ -550,6 +550,25 @@ test('backgrounds take pictures from everyone and videos from staff', async () =
   assert.equal((await browser.request(background.url)).status, 404)
 })
 
+test('profile decorations are saved, shown and checked', async () => {
+  const { browser, id } = await player('Decorated', '950'), staff = await owner()
+  const { FRAMES, PLATES, EFFECTS } = await import('./public/brand/decorations.js')
+  const save = body => browser.post('/api/ronovi/settings/decorations', body)
+  const seen = async () => { const { frame, plate, effect } = await staff.json(`/api/ronovi/profile/${id}`); return [frame, plate, effect].map(item => item?.id ?? null) }
+  const chosen = { frame: FRAMES[0][0], plate: PLATES[0][0], effect: EFFECTS[0][0] }
+  assert.deepEqual(await seen(), [null, null, null])
+  assert.equal((await save(chosen)).status, 200)
+  assert.deepEqual(await seen(), Object.values(chosen))
+  assert.equal((await save({ ...chosen, frame: '../../secret' })).status, 400)
+  assert.equal((await save({ ...chosen, plate: { toString: 'x' } })).status, 400)
+  assert.deepEqual(await seen(), Object.values(chosen))
+  const page = await (await browser.request('/home')).text()
+  assert.ok(page.includes(`/cdn/discord/still/${chosen.frame}.png`) && page.includes(`nameplates/${chosen.plate}/asset.webm`))
+  assert.equal((await save({ frame: chosen.frame })).status, 200)
+  assert.deepEqual(await seen(), [chosen.frame, null, null])
+  for (const list of [FRAMES, PLATES, EFFECTS]) assert.equal(new Set(list.map(entry => entry[0])).size, list.length)
+})
+
 test('profiles, friends, preferences and the site settings of staff', async () => {
   const { browser, id } = await player('Fresh', '908'), staff = await owner()
   await browser.post('/api/ronovi/profile/status', { status: ' Hey  there ' })

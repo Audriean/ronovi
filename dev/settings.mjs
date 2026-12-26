@@ -2,6 +2,7 @@ import { all, get, run, temporary, transaction } from './db.mjs'
 import { ApiError, cookies, setCookie } from './http.mjs'
 import { discordPicture } from './profile.mjs'
 import { mediaOf, removeBackground, setBackground, uploadLimit } from './media.mjs'
+import { saveDecorations } from './decorations.mjs'
 import * as discord from './discord.mjs'
 import * as dm from './dm.mjs'
 import * as security from './security.mjs'
@@ -81,6 +82,7 @@ function takeSetup(user, method) {
 }
 
 const operations = {
+  decorations: ({ user, body }) => saveDecorations(user, body),
   'display-name'({ user, body }) {
     const name = String(body.displayName ?? '').trim()
     if (!validDisplayName(name)) throw new ApiError(400, 'Display name is not valid.')

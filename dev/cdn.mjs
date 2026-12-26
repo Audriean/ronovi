@@ -16,6 +16,9 @@ export function rewrite(text, origin) {
 // The scripts build absolute links from location.hostname, which drops the port.
 const withPort = text => text.replace(/(location\.protocol,"\/\/?"\)\.concat\(window\.location\.)hostname\b/g, '$1host')
 
+// Discord moves an avatar frame unless it's asked not to. Queries aren't passed on, so frames that hold still have their own address.
+export const sourceOf = (key, rest) => key === 'discord' && /^still\/(?:a_)?[0-9a-f]{32}\.png$/.test(rest) ? `https://${cdnHosts.discord}/avatar-decoration-presets/${rest.slice(6)}?size=160&passthrough=false` : `https://${cdnHosts[key]}/${rest}`
+
 const cache = new Map()
 async function download(url) {
   if (cache.has(url)) return cache.get(url)
@@ -30,6 +33,6 @@ async function download(url) {
 export const localize = (text, origin) => withPort(rewrite(text, origin))
 
 export async function cdn(origin, key, rest) {
-  const entry = await download(`https://${cdnHosts[key]}/${rest}`)
+  const entry = await download(sourceOf(key, rest))
   return typeof entry.body === 'string' ? { ...entry, body: localize(entry.body, origin) } : entry
 }

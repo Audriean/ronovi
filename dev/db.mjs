@@ -176,6 +176,7 @@ const added = {
     tier: 'INTEGER NOT NULL DEFAULT 0', tierPaid: 'INTEGER NOT NULL DEFAULT 0',
     twoStep: "TEXT NOT NULL DEFAULT 'none'", totpKey: 'TEXT', totpStep: 'INTEGER NOT NULL DEFAULT 0', avatar: "TEXT NOT NULL DEFAULT '{}'", renderId: 'TEXT',
     shownId: 'TEXT', status: "TEXT NOT NULL DEFAULT ''", backgroundId: 'TEXT', prefs: "TEXT NOT NULL DEFAULT '{}'", discordAvatar: 'TEXT',
+    frameId: 'TEXT', plateId: 'TEXT', effectId: 'TEXT',
   },
   renders: { spin: 'INTEGER NOT NULL DEFAULT 0', spinTries: 'INTEGER NOT NULL DEFAULT 0', redo: 'INTEGER NOT NULL DEFAULT 0', drawnAt: 'INTEGER NOT NULL DEFAULT 0' },
   inventory: { worn: 'INTEGER NOT NULL DEFAULT 0' },

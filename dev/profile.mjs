@@ -3,6 +3,7 @@ import { ApiError } from './http.mjs'
 import { pictureState, pictureUrl, wornBy } from './avatar.mjs'
 import { averagePrice, findItem, limitedLabel, priceOf, thumbnails } from './catalog.mjs'
 import { communitiesOf } from './communities.mjs'
+import { effectOf, frameOf, plateOf } from './decorations.mjs'
 import { badgesOf, nameFont } from './donators.mjs'
 import { mediaOf } from './media.mjs'
 import { follows, friendStatus, listed, LISTS } from './social.mjs'
@@ -16,7 +17,7 @@ const find = id => {
 // Sessions record their last use every 5 minutes.
 export const isOnline = id => !!get('SELECT 1 FROM sessions WHERE userId = ? AND lastSeen > ?', id, Date.now() - 7 * 60 * 1000)
 export const discordPicture = user => user.discordAvatar && `/cdn/discord/avatars/${user.discordId}/${user.discordAvatar}.png`
-export const person = user => ({ id: user.id, username: user.username, displayName: user.displayName, verified: !!user.verified, online: isOnline(user.id), head: pictureUrl(user.id, 'Headshot') })
+export const person = user => ({ id: user.id, username: user.username, displayName: user.displayName, verified: !!user.verified, online: isOnline(user.id), head: pictureUrl(user.id, 'Headshot'), frame: frameOf(user) })
 
 function profile(viewer, user) {
   const own = viewer.id === user.id
@@ -24,7 +25,7 @@ function profile(viewer, user) {
     id: user.id, username: user.username, displayName: user.displayName, verified: !!user.verified, about: user.about, status: user.status, joined: user.createdAt, own, online: isOnline(user.id),
     font: nameFont(user), badges: badgesOf(user).filter(badge => badge.shown).map(({ name, image }) => ({ name, image })),
     discord: user.showDiscord && user.discordName ? { name: user.discordName, picture: discordPicture(user) } : null,
-    background: mediaOf(user.backgroundId), picture: pictureState(user.id),
+    background: mediaOf(user.backgroundId), frame: frameOf(user), plate: plateOf(user), effect: effectOf(user), picture: pictureState(user.id),
     counts: { friends: count('friends', user.id), followers: count('followers', user.id), following: count('followings', user.id) },
     friendship: own ? null : friendStatus(viewer.id, user.id), following: !own && follows(viewer.id, user.id),
     friends: listed('friends', user.id, 12).map(person), communities: communitiesOf(user.id),
