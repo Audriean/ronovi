@@ -1,15 +1,9 @@
-import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
-import path from 'node:path'
+import { all, exec, get, run, transaction } from '#sqlite'
 
-export const dataDir = process.env.RONOVI_DATA ? path.resolve(process.env.RONOVI_DATA) : path.join(import.meta.dirname, 'data')
-mkdirSync(dataDir, { recursive: true })
+export { all, get, run, transaction }
 
-export const db = new DatabaseSync(path.join(dataDir, 'ronovi.db'))
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
+exec(`
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +83,13 @@ db.exec(`
     details TEXT NOT NULL,
     createdAt INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS temporary (
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    expiresAt INTEGER NOT NULL,
+    PRIMARY KEY (kind, key)
+  );
 `)
 
 const added = {
@@ -101,31 +102,23 @@ const added = {
   sessions: { device: "TEXT NOT NULL DEFAULT 'Unknown device'", lastSeen: 'INTEGER NOT NULL DEFAULT 0' },
 }
 for (const [table, columns] of Object.entries(added)) {
-  const existing = db.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name)
+  const existing = all(`PRAGMA table_info(${table})`).map(column => column.name)
   for (const [name, type] of Object.entries(columns))
-    if (!existing.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
-}
-
-const statements = new Map()
-function prepare(sql) {
-  if (!statements.has(sql)) statements.set(sql, db.prepare(sql))
-  return statements.get(sql)
-}
-export const get = (sql, ...args) => prepare(sql).get(...args)
-export const all = (sql, ...args) => prepare(sql).all(...args)
-export const run = (sql, ...args) => prepare(sql).run(...args)
-
-export function transaction(fn) {
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    const result = fn()
-    db.exec('COMMIT')
-    return result
-  } catch (err) {
-    db.exec('ROLLBACK')
-    throw err
-  }
+    if (!existing.includes(name)) exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
 }
 
 run('INSERT OR IGNORE INTO meta VALUES (?, ?)', 'secret', randomBytes(32).toString('hex'))
 export const secret = get('SELECT value FROM meta WHERE key = ?', 'secret').value
+
+// Short-lived records that have to outlast a restart, because Cloudflare stops an idle server within minutes.
+export const temporary = (kind, lifetime) => ({
+  get(key) {
+    const row = get('SELECT value FROM temporary WHERE kind = ? AND key = ? AND expiresAt > ?', kind, String(key), Date.now())
+    return row && JSON.parse(row.value)
+  },
+  set(key, value) {
+    run('DELETE FROM temporary WHERE expiresAt <= ?', Date.now())
+    run('INSERT OR REPLACE INTO temporary (kind, key, value, expiresAt) VALUES (?, ?, ?, ?)', kind, String(key), JSON.stringify(value), Date.now() + lifetime)
+  },
+  delete: key => void run('DELETE FROM temporary WHERE kind = ? AND key = ?', kind, String(key)),
+})

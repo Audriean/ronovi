@@ -25,10 +25,9 @@ function overview() {
 }
 
 function players(query) {
-  const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`
   return all(`SELECT id, username, displayName, credits, verified, isStaff, tier, twoStep, discordName, createdAt FROM users
-    WHERE username LIKE ? ESCAPE '\\' OR displayName LIKE ? ESCAPE '\\' OR discordName LIKE ? ESCAPE '\\' OR CAST(id AS TEXT) = ?
-    ORDER BY id DESC LIMIT 100`, like, like, like, query)
+    WHERE instr(lower(username), lower(?)) OR instr(lower(displayName), lower(?)) OR instr(lower(discordName), lower(?)) OR CAST(id AS TEXT) = ?
+    ORDER BY id DESC LIMIT 100`, query, query, query, query)
     .map(user => {
       const ban = activeBan(user.id)
       return { ...user, verified: !!user.verified, isStaff: !!user.isStaff, ban: ban && { kind: ban.kind, reason: ban.reason, expiresAt: ban.expiresAt } }

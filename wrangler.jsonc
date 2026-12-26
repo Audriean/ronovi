@@ -1,8 +1,21 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ronovi-website",
+  "main": "./cloudflare/worker.mjs",
   "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "node cloudflare/build.mjs"
+  },
   "assets": {
-    "directory": "./website/site"
-  }
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": ["/*", "!/brand/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SITE", "class_name": "Site" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }],
+  "observability": { "enabled": true }
 }

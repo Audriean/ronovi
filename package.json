@@ -1,0 +1,20 @@
+{
+  "name": "ronovi-website",
+  "private": true,
+  "scripts": {
+    "dev": "node dev/preview.mjs",
+    "test": "node --test dev/server.test.mjs",
+    "test:worker": "RONOVI_TEST_WORKER=1 node --test dev/server.test.mjs",
+    "dev:worker": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "imports": {
+    "#sqlite": {
+      "workerd": "./cloudflare/sqlite.mjs",
+      "default": "./dev/sqlite.mjs"
+    }
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

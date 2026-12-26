@@ -7,7 +7,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const PORT = 5091, DISCORD_PORT = 5092
+// RONOVI_TEST_WORKER=1 runs the same tests against the Cloudflare build.
+const worker = !!process.env.RONOVI_TEST_WORKER, ownerPassword = 'owner password for tests'
+const PORT = worker ? 5093 : 5091, DISCORD_PORT = PORT + 1
 const origin = `http://localhost:${PORT}`
 const data = mkdtempSync(path.join(tmpdir(), 'ronovi-test-'))
 let server, fake
@@ -31,12 +33,15 @@ before(async () => {
     }
     res.end(JSON.stringify(discordUser))
   }).listen(DISCORD_PORT, 'localhost')
-  server = spawn(process.execPath, [path.join(import.meta.dirname, 'preview.mjs')], {
-    env: { ...process.env, PORT, RONOVI_DATA: data, DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: '', DISCORD_BOT_TOKEN: 'test-token', DISCORD_BASE_URL: `http://localhost:${DISCORD_PORT}` },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
+  const settings = { DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: '', DISCORD_BOT_TOKEN: 'test-token', DISCORD_BASE_URL: `http://localhost:${DISCORD_PORT}` }
+  const root = path.join(import.meta.dirname, '..')
+  const command = worker
+    ? [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', PORT, '--ip', 'localhost', '--persist-to', data, '--show-interactive-dev-session=false',
+        ...Object.entries({ ...settings, RONOVI_OWNER_PASSWORD: ownerPassword }).flatMap(([name, value]) => ['--var', `${name}:${value}`])]
+    : [path.join(import.meta.dirname, 'preview.mjs')]
+  server = spawn(process.execPath, command, { cwd: root, env: { ...process.env, PORT, RONOVI_DATA: data, ...settings }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((done, fail) => {
-    server.stdout.on('data', chunk => String(chunk).includes('Ronovi: http') && done())
+    server.stdout.on('data', chunk => /Ronovi: http|Ready on/.test(String(chunk)) && done())
     server.on('exit', code => fail(new Error(`server exited with ${code}`)))
   })
 })
@@ -89,7 +94,7 @@ async function player(name, discordId) {
   return { browser, id: made.userId }
 }
 async function owner() {
-  const password = readFileSync(path.join(data, 'first-login.txt'), 'utf8').match(/Password: (.+)/)[1]
+  const password = worker ? ownerPassword : readFileSync(path.join(data, 'first-login.txt'), 'utf8').match(/Password: (.+)/)[1]
   const browser = new Browser()
   assert.equal((await browser.post('/v2/login', { ctype: 'Username', cvalue: 'ronovi', password })).status, 200)
   return browser
@@ -163,6 +168,8 @@ test('requests without the token, from other sites or other hosts are refused', 
   await staff.post('/api/staff/players/1/verified', { on: true })
   const headers = { 'content-type': 'application/json', 'x-csrf-token': staff.csrf, origin: 'https://evil.example' }
   assert.equal((await staff.request('/api/staff/players/1/verified', { method: 'POST', body: '{}', headers })).status, 403)
+  // Cloudflare only routes the site's own domains to the worker.
+  if (worker) return
   const status = await new Promise(done => http.get({ port: PORT, host: 'localhost', headers: { host: 'evil.example' } }, res => { res.resume(); done(res.statusCode) }))
   assert.equal(status, 421)
 })
@@ -170,7 +177,8 @@ test('requests without the token, from other sites or other hosts are refused', 
 test('login is limited and files outside the site are not served', async () => {
   const results = await Promise.all(Array.from({ length: 14 }, () => new Browser().post('/v2/login', { cvalue: 'nobody', password: 'wrong' })))
   assert.equal(results.filter(r => r.status === 429).length, 4)
-  for (const file of ['/..%2f..%2fdev%2fserver.test.mjs', '/%2e%2e%2fdata%2ffirst-login.txt', '/..%5cdb.mjs'])
+  for (const file of ['/..%2f..%2fdev%2fserver.test.mjs', '/%2e%2e%2fdata%2ffirst-login.txt', '/..%5cdb.mjs',
+    '/_private/captures/manifest.json', '/x/..%2f_private/captures/manifest.json', '/%5fprivate/captures/home/page.html'])
     assert.equal((await new Browser().request(file)).status, 404)
 })
 
@@ -312,4 +320,21 @@ test('username changes, themes and friend request privacy', async () => {
   assert.equal((await rival.browser.post(`/_h/friends/v1/users/${id}/request-friendship`)).status, 400)
   assert.equal((await new Browser().request('/api/ronovi/settings')).status, 401)
   assert.equal((await browser.set('constructor', {})).status, 404)
+})
+
+test('every captured page and the staff page render', async () => {
+  const staff = await owner()
+  for (const [name, link] of (await (await staff.request('/_preview')).text()).matchAll(/href="(\/_preview\/[^"]+)"/g)) {
+    // Listed in the manifest, but its capture isn't in the repository.
+    if (link.endsWith('/not-approved')) continue
+    const res = await staff.request(link)
+    const html = await res.text()
+    assert.equal(res.status, 200, name)
+    assert.match(html, /\/brand\/shim\.js/, name)
+    assert.doesNotMatch(html, /\[\[RBX:/, name)
+  }
+  assert.equal((await staff.request('/staff')).status, 200)
+  for (const file of ['/brand/favicon.png', '/brand/brand.js', '/staff/staff.css', '/staff/fonts/inter-latin.woff2'])
+    assert.equal((await staff.request(file)).status, 200, file)
+  assert.match(await (await new Browser().request('/')).text(), /Log in/)
 })

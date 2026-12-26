@@ -23,9 +23,8 @@ function own(user, id) {
 export function searchPlayers(text, skip = 0) {
   const query = text.trim().slice(0, 50)
   if (!query) return []
-  const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`
-  return all(`SELECT * FROM users WHERE username LIKE ? ESCAPE '\\' OR displayName LIKE ? ESCAPE '\\'
-    ORDER BY username = ? DESC, LENGTH(username), id LIMIT ? OFFSET ?`, like, like, query, SEARCH_SIZE + 1, skip)
+  return all(`SELECT * FROM users WHERE instr(lower(username), lower(?)) OR instr(lower(displayName), lower(?))
+    ORDER BY username = ? DESC, LENGTH(username), id LIMIT ? OFFSET ?`, query, query, query, SEARCH_SIZE + 1, skip)
 }
 
 function search({ query }) {

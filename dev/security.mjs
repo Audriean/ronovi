@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto'
-import { all, get, run } from './db.mjs'
+import { all, get, run, temporary } from './db.mjs'
 import { ApiError, cookies, mac, sameText, setCookie } from './http.mjs'
 import { sendDm } from './dm.mjs'
 
@@ -23,7 +23,7 @@ export function logEvent(req, userId, event) {
 }
 export const recentEvents = userId => all('SELECT event, device, address, createdAt FROM securityEvents WHERE userId = ? ORDER BY id DESC LIMIT 10', userId)
 
-const failures = new Map()
+const failures = temporary('failures', 10 * MINUTE)
 export function countAttempt(key, message = 'Too many attempts. Try again in a few minutes.') {
   const recent = (failures.get(key) ?? []).filter(at => at > Date.now() - 10 * MINUTE)
   if (recent.length >= 10) throw new ApiError(429, message, 7)
@@ -64,7 +64,7 @@ export function matchTotp(key, code, after = 0) {
   return [now - 1, now, now + 1].find(step => step > after && sameText(totp(key, step), code)) ?? null
 }
 
-const sentCodes = new Map(), sends = new Map()
+const sentCodes = temporary('sentCodes', 10 * MINUTE), sends = temporary('sends', 60 * MINUTE)
 export async function sendCode(user, purpose, use) {
   const key = `${user.id}|${purpose}`, now = Date.now()
   if (sentCodes.get(key)?.sentAt > now - 30000) throw new ApiError(429, 'Wait 30 seconds before asking for another code.')
@@ -83,17 +83,17 @@ export function checkSentCode(userId, purpose, code) {
     sentCodes.delete(key)
     return false
   }
+  sentCodes.set(key, entry)
   if (!sameText(entry.hash, hashToken(code))) return false
   sentCodes.delete(key)
   return true
 }
 
-const challenges = new Map()
+const challenges = temporary('challenges', CHALLENGE_SECONDS * 1000)
 export const needsCode = (req, user) => user.twoStep !== 'none' && !isTrusted(req, user.id)
 
 export async function startChallenge(res, user) {
   if (user.twoStep === 'discord') await sendCode(user, 'login', 'finish logging in')
-  for (const [id, challenge] of challenges) if (challenge.expires < Date.now()) challenges.delete(id)
   const id = randomBytes(32).toString('base64url')
   challenges.set(id, { userId: user.id, expires: Date.now() + CHALLENGE_SECONDS * 1000 })
   setCookie(res, CHALLENGE_COOKIE, id, { maxAge: CHALLENGE_SECONDS })
