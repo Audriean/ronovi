@@ -5,6 +5,7 @@ import * as accounts from './accounts.mjs'
 import * as discord from './discord.mjs'
 import { cdn, cdnHosts, csp, rewrite } from './cdn.mjs'
 import { avatarApi, picture } from './avatar.mjs'
+import { renderApi, renderedPicture } from './render.mjs'
 import { findItem } from './catalog.mjs'
 import { festive } from './christmas.mjs'
 import { handleStaff } from './staff.mjs'
@@ -130,6 +131,7 @@ const isApi = pathname => /^\/(_h|api|v1|v2)\/|^\/my\/settings\/json$/.test(path
 async function api(origin, req, res, url, pathname, user) {
   const { method } = req
   let body = {}
+  if (pathname.startsWith('/api/render/')) return sendJson(res, await renderApi(req, pathname, () => readJson(req, 4 * 1024 * 1024)))
   if (method !== 'GET' && method !== 'HEAD') {
     const expected = csrfFor(accounts.sessionToken(req))
     if ((req.headers.origin && req.headers.origin !== origin) || !sameText(req.headers['x-csrf-token'] ?? '', expected))
@@ -206,6 +208,8 @@ async function route(origin, req, res) {
     return send(res, status, type, body)
   }
 
+  const rendered = renderedPicture(pathname)
+  if (rendered) return send(res, 200, 'image/png', rendered, { 'Cache-Control': 'public, max-age=31536000, immutable' })
   if (path.extname(pathname) in types && !pathname.startsWith('/_preview')) {
     const body = await files.asset(pathname)
     if (body) return send(res, 200, types[path.extname(pathname)], body)

@@ -1,5 +1,3 @@
-import { createAvatar } from '/brand/avatar.js'
-
 const path = location.pathname.replace(/\/$/, '').toLowerCase()
 const load = async url => {
   const res = await fetch(url)
@@ -30,25 +28,18 @@ function tile(item, images, tag) {
 }
 
 async function profile(id) {
-  const data = await load(`/api/ronovi/avatar/${id}`)
-  const images = data.worn.length ? await pictures(data.worn).catch(() => new Map()) : new Map()
-  let shown
+  const { worn } = await load(`/api/ronovi/avatar/${id}`)
+  if (!worn.length) return
+  const images = await pictures(worn).catch(() => new Map())
   const wearing = element('section', 'ronovi-wearing')
-  wearing.append(element('h2', '', 'Currently wearing'), ...data.worn.map(item => {
+  wearing.append(element('h2', '', 'Currently wearing'), ...worn.map(item => {
     const link = tile(item, images, 'a')
     link.href = `/catalog/${item.id}/item`
     return link
   }))
   const update = () => {
-    const banner = document.querySelector('.currently-wearing-avatar-with-background')
-    if (banner && !shown?.isConnected) {
-      shown = element('div', 'ronovi-avatar-stage')
-      banner.classList.add('ronovi-has-avatar')
-      banner.append(shown)
-      createAvatar(shown, { sway: !matchMedia('(prefers-reduced-motion: reduce)').matches }).show(data)
-    }
     const content = document.querySelector('.profile-content')
-    if (content && data.worn.length && !wearing.isConnected) content.before(wearing)
+    if (content && !wearing.isConnected) content.before(wearing)
   }
   new MutationObserver(update).observe(document.body, { childList: true, subtree: true })
   update()
@@ -72,27 +63,45 @@ async function editor(content) {
     data = await load('/api/ronovi/avatar')
     images = await pictures(data.owned).catch(() => new Map())
   } catch (err) { side.append(element('p', '', err.message)); return }
-  const avatar = createAvatar(stage)
-  avatar.show(data)
+  const picture = element('img')
+  picture.alt = 'Your avatar'
+  stage.append(picture)
+
+  // RCCService draws the new look on another machine, so ask until it's there.
+  let latest = 0
+  async function show(state, saved) {
+    const turn = ++latest, until = Date.now() + 90000
+    for (;;) {
+      picture.src = state.url
+      const names = data.owned.filter(item => state.missing.includes(item.id)).map(item => item.name)
+      status.textContent = [saved ? 'Saved.' : '', state.waiting ? 'Drawing your avatar…' : '', names.length ? `Can't be drawn yet: ${names.join(', ')}.` : ''].filter(Boolean).join(' ')
+      if (!state.waiting) return
+      if (Date.now() > until) { status.textContent = "Your avatar is saved. The new picture will show up when it's drawn."; return }
+      await new Promise(done => setTimeout(done, 2000))
+      const fresh = await load('/api/ronovi/avatar').catch(() => null)
+      if (turn !== latest) return
+      if (fresh) state = fresh.picture
+    }
+  }
+  show(data.picture)
 
   // Saves run one at a time, and only the newest change waits its turn.
   let saving = false, waiting = false, csrf = ''
   async function save() {
     if (saving) { waiting = true; return }
     saving = true
+    latest++
     status.textContent = 'Saving…'
     const send = () => fetch('/api/ronovi/avatar', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ colors: data.colors, worn: data.worn.map(item => item.id) }) })
     try {
       let res = await send()
       if (res.status === 403 && res.headers.get('x-csrf-token')) { csrf = res.headers.get('x-csrf-token'); res = await send() }
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.errors?.[0]?.message ?? "Your avatar couldn't be saved. Try again.")
-      status.textContent = 'Saved'
+      if (!waiting) show((await res.json()).picture, true)
     } catch (err) { status.textContent = err.message }
     saving = false
     if (waiting) { waiting = false; save() }
   }
-  const change = () => { avatar.show(data); save() }
-
   let part = 'all', group = null
   const row = (label, options, choose) => {
     const list = element('div', 'ronovi-avatar-tabs')
@@ -111,7 +120,7 @@ async function editor(content) {
     return list
   }
   const swatches = element('div', 'ronovi-avatar-colors')
-  const paint = color => { for (const name of part === 'all' ? PARTS.slice(1).map(([key]) => key) : [part]) data.colors[name] = color; change() }
+  const paint = color => { for (const name of part === 'all' ? PARTS.slice(1).map(([key]) => key) : [part]) data.colors[name] = color; save() }
   for (const color of COLORS) {
     const button = element('button')
     button.type = 'button'
@@ -141,7 +150,7 @@ async function editor(content) {
           data.worn = [...data.worn, item]
         } else data.worn = [...data.worn.filter(other => other.assetType !== item.assetType), item]
         draw()
-        change()
+        save()
       })
       return button
     }))

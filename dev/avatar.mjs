@@ -1,5 +1,6 @@
 import { all, get, run, transaction } from './db.mjs'
 import { ApiError } from './http.mjs'
+import { renderOf, retryRender } from './render.mjs'
 
 export const PARTS = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']
 const SKIN = '#f2c79b', SHIRT = '#a4332f', PANTS = '#2f4a6d'
@@ -22,7 +23,7 @@ export function avatarApi({ method, pathname, body, user }) {
   if (method !== 'GET') throw new ApiError(405, 'Method not allowed.')
   const id = Number(match[1] ?? user.id)
   if (!get('SELECT 1 FROM users WHERE id = ?', id)) throw new ApiError(404, 'Player not found.')
-  const shown = { colors: colorsOf(id), worn: wornBy(id) }
+  const shown = { colors: colorsOf(id), worn: wornBy(id), picture: pictureState(id) }
   if (match[1]) return shown
   const owned = all("SELECT * FROM inventory WHERE userId = ? AND itemType = 'Asset' ORDER BY createdAt DESC, itemId LIMIT 500", id).filter(row => wearable(row.assetType))
   return { ...shown, owned: owned.map(item) }
@@ -37,7 +38,7 @@ function save(user, body) {
   }
   if (!Array.isArray(body.worn) || body.worn.length > 60) throw new ApiError(400, 'Invalid items.')
   const ids = [...new Set(body.worn.map(Number))]
-  return transaction(() => {
+  const saved = transaction(() => {
     const seen = new Set()
     let accessories = 0
     for (const id of ids) {
@@ -52,15 +53,26 @@ function save(user, body) {
     run('UPDATE users SET avatar = ? WHERE id = ?', JSON.stringify(colors), user.id)
     return { colors, worn: wornBy(user.id) }
   })
+  retryRender(user.id)
+  return { ...saved, picture: pictureState(user.id) }
 }
 
 const shade = (hex, amount) => '#' + [1, 3, 5].map(at => Math.round(parseInt(hex.slice(at, at + 2), 16) * amount).toString(16).padStart(2, '0')).join('')
 
-// Small pictures for lists and menus. They change address with the colors so browsers can keep them.
+// Pictures change address with the look, so browsers can keep them. The drawing below stands in until RCCService has drawn the avatar.
+const look = userId => ({ colors: colorsOf(userId), items: wornBy(userId).map(({ id, assetType }) => ({ id, type: assetType })) })
+function pictureState(userId) {
+  const render = renderOf(userId, look(userId))
+  return { url: pictureUrl(userId, 'Avatar'), waiting: !!render && !render.ready && !render.failed, missing: render?.missing ?? [] }
+}
+
 export function pictureUrl(userId, type) {
+  if (userId === -1) return '/brand/mark.png' // Messages from the site itself.
   if (!get('SELECT 1 FROM users WHERE id = ?', userId)) return null
+  const part = /head|bust/i.test(type) ? 'head' : 'body', render = renderOf(userId, look(userId))
+  if (render?.ready) return `/avatar/${render.id}-${part}.png`
   const colors = colorsOf(userId)
-  return `/avatar/${/head|bust/i.test(type) ? 'head' : 'body'}-${PARTS.map(part => colors[part].slice(1)).join('')}.svg`
+  return `/avatar/${part}-${PARTS.map(part => colors[part].slice(1)).join('')}.svg`
 }
 export function picture(pathname) {
   const match = pathname.match(/^\/avatar\/(head|body)-([0-9a-f]{36})\.svg$/)

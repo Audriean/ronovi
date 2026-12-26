@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { all, get } from './db.mjs'
 import { logout } from './accounts.mjs'
 import { catalogApi, thumbnails } from './catalog.mjs'
+import { messageRoutes } from './messages.mjs'
 import { socialRoutes } from './social.mjs'
 import { page, publicUser } from './shapes.mjs'
 
@@ -21,6 +22,7 @@ const reported = new Set()
 
 const routes = [
   ...socialRoutes,
+  ...messageRoutes,
   ['POST', /^\/_h\/auth\/v2\/logout$/, ({ req, res }) => logout(req, res)],
   ['GET', /^\/_h\/users\/v1\/users\/authenticated$/, ({ user }) => user ? publicUser(user) : undefined],
   ['GET', /^\/_h\/users\/v1\/users\/(\d+)$/, ({ match }) => {
@@ -77,11 +79,9 @@ const routes = [
   })],
   ['GET', /^\/_h\/apis\/explore-api\/v1\/get-sorts$/, () => ({ sorts: [], nextSortsPageToken: '' })],
   ['GET', /^\/_h\/catalog\/v1\/catalog\/metadata$/, () => ({ numberOfCatalogItemsToDisplayOnSplash: 0, isCatalogSortsFromApiEnabled: true, is3dInEachItemCardEnabled: false, timeoutOn3dThumbnailRequestInMs: 0, isPremiumPriceOnItemTilesEnabled: false, isPremiumIconOnItemTilesEnabled: false, isPremiumSortEnabled: false })],
-  ['GET', /^\/_h\/privatemessages\/v1\/messages$/, () => ({ collection: [], totalCollectionSize: 0, totalPages: 0, pageNumber: 0 })],
   ['GET', /^\/_h\/privatemessages\/v1\/announcements(?:\/metadata)?$/, () => ({ collection: [], totalCollectionSize: 0, numOfAnnouncements: 0 })],
   ['GET', /^\/_h\/groups\/v1\/users\/\d+\/groups\/roles$/, () => ({ data: [] })],
   ['GET', /^\/_h\/trades\/v1\/trades\/inbound\/count$/, () => ({ count: 0 })],
-  ['GET', /^\/_h\/privatemessages\/v1\/messages\/unread\/count$/, () => ({ count: 0 })],
   ['GET', /^\/_h\/notifications\/v2\/stream-notifications\/unread-count$/, () => ({ unreadNotifications: 0, statusMessage: null })],
   ['GET', /^\/_h\/apis\/platform-chat-api\/v1\/get-user-conversations$/, () => ({ conversations: [], next_cursor: null })],
   ['POST', /^\/_h\/presence\/v1\/presence\/users$/, ({ body }) => ({

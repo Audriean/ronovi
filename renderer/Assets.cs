@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Text;
+
+// Downloads Roblox item files and makes them readable for a 2016 RCCService. Kept to C# 5 for Windows PowerShell.
+public static class RovixAssets
+{
+    const int MaxSize = 30 * 1024 * 1024;
+
+    // Returns null when Roblox doesn't give the file out, and throws when it couldn't be asked.
+    public static byte[] Download(long id)
+    {
+        var request = (HttpWebRequest)WebRequest.Create("https://assetdelivery.roblox.com/v1/asset/?id=" + id);
+        request.Timeout = 20000;
+        request.ReadWriteTimeout = 20000;
+        try
+        {
+            using (var response = request.GetResponse())
+            using (var stream = response.GetResponseStream())
+                return Convert(Unzip(ReadAll(stream)));
+        }
+        catch (WebException error)
+        {
+            var response = error.Response as HttpWebResponse;
+            if (response == null) throw;
+            var status = (int)response.StatusCode;
+            response.Close();
+            if (status == 429 || status >= 500) throw;
+            return null;
+        }
+    }
+
+    static byte[] ReadAll(Stream stream)
+    {
+        var result = new MemoryStream();
+        var buffer = new byte[81920];
+        int count;
+        while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            result.Write(buffer, 0, count);
+            if (result.Length > MaxSize) throw new InvalidDataException("The file is too large.");
+        }
+        return result.ToArray();
+    }
+
+    static byte[] Unzip(byte[] data)
+    {
+        if (data.Length < 2 || data[0] != 0x1f || data[1] != 0x8b) return data;
+        using (var zip = new GZipStream(new MemoryStream(data), CompressionMode.Decompress)) return ReadAll(zip);
+    }
+
+    static bool StartsWith(byte[] data, string text)
+    {
+        if (data.Length < text.Length) return false;
+        for (var i = 0; i < text.Length; i++) if (data[i] != text[i]) return false;
+        return true;
+    }
+
+    public static byte[] Convert(byte[] data)
+    {
+        if (StartsWith(data, "version ") && !StartsWith(data, "version 1.") && !StartsWith(data, "version 2.")) return null;
+        return StartsWith(data, "<roblox!") ? ShortenNumbers(data) : data;
+    }
+
+    // Body parts now store their mesh numbers as 64-bit values, which this RCCService refuses. The numbers it can use fit in 32 bits.
+    static byte[] ShortenNumbers(byte[] data)
+    {
+        const int header = 32;
+        var counts = new Dictionary<int, int>();
+        var output = new MemoryStream();
+        output.Write(data, 0, header);
+        var at = header;
+        while (at + 16 <= data.Length)
+        {
+            var name = Encoding.ASCII.GetString(data, at, 4);
+            int packed = BitConverter.ToInt32(data, at + 4), size = BitConverter.ToInt32(data, at + 8), stored = packed == 0 ? size : packed;
+            if (stored < 0 || size < 0 || size > MaxSize || stored > data.Length - at - 16) throw new InvalidDataException("The item file is damaged.");
+            byte[] changed = null;
+            if (name == "INST" || name == "PROP")
+            {
+                var chunk = new byte[size];
+                if (packed == 0) Array.Copy(data, at + 16, chunk, 0, size); else Unpack(data, at + 16, packed, chunk);
+                int type = BitConverter.ToInt32(chunk, 0), after = 8 + BitConverter.ToInt32(chunk, 4);
+                if (name == "INST") counts[type] = BitConverter.ToInt32(chunk, after + 1);
+                else if (chunk[after] == 27 && counts.ContainsKey(type) && chunk.Length == after + 1 + counts[type] * 8)
+                {
+                    // Bytes are stored highest first for all values together, so the upper half is one block.
+                    var half = counts[type] * 4;
+                    changed = new byte[chunk.Length - half];
+                    Array.Copy(chunk, changed, after + 1);
+                    changed[after] = 3;
+                    Array.Copy(chunk, after + 1 + half, changed, after + 1, half);
+                }
+            }
+            if (changed == null) output.Write(data, at, 16 + stored);
+            else
+            {
+                output.Write(data, at, 4);
+                output.Write(new byte[4], 0, 4);
+                output.Write(BitConverter.GetBytes(changed.Length), 0, 4);
+                output.Write(new byte[4], 0, 4);
+                output.Write(changed, 0, changed.Length);
+            }
+            at += 16 + stored;
+            if (name.StartsWith("END")) break;
+        }
+        return output.ToArray();
+    }
+
+    // LZ4 block format. Array bounds checks reject damaged input.
+    static void Unpack(byte[] input, int at, int length, byte[] output)
+    {
+        int end = at + length, to = 0;
+        while (at < end)
+        {
+            int token = input[at++], literals = token >> 4;
+            if (literals == 15) { int more; do { more = input[at++]; literals += more; } while (more == 255); }
+            Array.Copy(input, at, output, to, literals);
+            at += literals;
+            to += literals;
+            if (at >= end) break;
+            int offset = input[at] | input[at + 1] << 8, match = (token & 15) + 4;
+            at += 2;
+            if (match == 19) { int more; do { more = input[at++]; match += more; } while (more == 255); }
+            if (offset == 0) throw new InvalidDataException("The item file is damaged.");
+            for (; match > 0; match--, to++) output[to] = output[to - offset];
+        }
+    }
+}

@@ -13,13 +13,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function readJson(req) {
+export async function readJson(req, limit = 64 * 1024) {
   if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new ApiError(415, 'Send JSON.')
   let size = 0
   const chunks = []
   for await (const chunk of req) {
     size += chunk.length
-    if (size > 64 * 1024) throw new ApiError(413, 'Request is too large.')
+    if (size > limit) throw new ApiError(413, 'Request is too large.')
     chunks.push(chunk)
   }
   try {

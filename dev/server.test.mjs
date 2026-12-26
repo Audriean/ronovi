@@ -9,6 +9,7 @@ import path from 'node:path'
 
 // RONOVI_TEST_WORKER=1 runs the same tests against the Cloudflare build.
 const worker = !!process.env.RONOVI_TEST_WORKER, ownerPassword = 'owner password for tests'
+const renderKey = 'k'.repeat(64)
 const PORT = worker ? 5093 : 5091, DISCORD_PORT = PORT + 1
 const origin = `http://localhost:${PORT}`
 const data = mkdtempSync(path.join(tmpdir(), 'ronovi-test-'))
@@ -61,7 +62,7 @@ before(async () => {
     }
     res.end(JSON.stringify(discordUser))
   }).listen(DISCORD_PORT, 'localhost')
-  const settings = { DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: '', DISCORD_BOT_TOKEN: 'test-token', DISCORD_BASE_URL: `http://localhost:${DISCORD_PORT}`, ROBLOX_BASE_URL: `http://localhost:${DISCORD_PORT}` }
+  const settings = { DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: '', DISCORD_BOT_TOKEN: 'test-token', DISCORD_BASE_URL: `http://localhost:${DISCORD_PORT}`, ROBLOX_BASE_URL: `http://localhost:${DISCORD_PORT}`, RENDER_KEY: renderKey }
   const root = path.join(import.meta.dirname, '..')
   const command = worker
     ? [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', PORT, '--ip', 'localhost', '--persist-to', data, '--show-interactive-dev-session=false',
@@ -459,4 +460,53 @@ test('players dress their avatar with items they own', async () => {
   assert.equal((await browser.request('/avatar/head-zz.svg')).status, 404)
   assert.equal((await browser.json(`/api/ronovi/avatar/${id}`)).worn.length, 2)
   assert.equal((await new Browser().request(`/api/ronovi/avatar/${id}`)).status, 401)
+})
+
+const render = async (path, body = {}, key = renderKey) => {
+  const res = await fetch(`${origin}/api/render/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(body) })
+  return { status: res.status, ...await res.json() }
+}
+
+test('avatars are drawn by the render program', async () => {
+  const { browser, id } = await player('Drawn', '902')
+  const look = await browser.json('/api/ronovi/avatar')
+  assert.equal(look.picture.waiting, true)
+  const saved = await browser.post('/api/ronovi/avatar', { colors: { ...look.colors, torso: '#123456' }, worn: [] })
+  assert.match(saved.picture.url, /\.svg$/)
+
+  assert.equal((await render('next', {}, 'wrong')).status, 401)
+  let job
+  do job = (await render('next')).job; while (job && job.colors.torso !== '#123456')
+  assert.deepEqual([job.colors.head, job.items], [look.colors.head, []])
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  assert.equal((await render('done', { id: job.id, body: '<svg>', head: png })).status, 400)
+  assert.equal((await render('done', { id: job.id, body: png, head: png, missing: [7] })).status, 200)
+
+  const { picture } = await browser.json('/api/ronovi/avatar')
+  assert.deepEqual([picture.waiting, picture.missing], [false, [7]])
+  const shown = await browser.request(picture.url)
+  assert.deepEqual([shown.status, shown.headers.get('content-type')], [200, 'image/png'])
+  assert.equal(Buffer.from(await shown.arrayBuffer()).toString('base64'), png)
+  assert.match((await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].imageUrl, /-head\.png$/)
+})
+
+test('messages arrive, can be sorted, and stay private', async () => {
+  const mail = '/_h/privatemessages/v1/messages'
+  const one = await player('MailOne', '903'), two = await player('MailTwo', '904'), staff = await owner()
+  const inbox = async (browser, tab = 'inbox') => (await browser.json(`${mail}?messageTab=${tab}&pageNumber=0&pageSize=20`)).collection
+  const [first] = await inbox(one.browser)
+  assert.deepEqual([first.subject, first.sender.name, first.sender.hasVerifiedBadge, first.isRead], ['Welcome to Rovix!', 'Rovix', true, false])
+
+  assert.equal((await one.browser.post('/api/staff/announcement', { subject: 'Hi', body: 'x' })).status, 403)
+  assert.ok((await staff.post('/api/staff/announcement', { subject: 'News', body: '<b>Hi</b>\nall' })).sent >= 3)
+  await staff.post(`/api/staff/players/${two.id}/message`, { subject: 'Just you', body: 'Hey' })
+  assert.deepEqual([(await inbox(one.browser))[0].body, (await inbox(two.browser))[0].subject], ['&#60;b&#62;Hi&#60;/b&#62; <br />all', 'Just you'])
+  assert.equal((await one.browser.json(`${mail}/unread/count`)).count, 2)
+  assert.deepEqual((await one.browser.post(`${mail}/mark-read`, { messageIds: [first.id] })).failedMessages, [])
+  assert.equal((await one.browser.json(`${mail}/unread/count`)).count, 1)
+  assert.equal((await two.browser.post(`${mail}/archive`, { messageIds: [first.id] })).failedMessages.length, 1)
+  await one.browser.post(`${mail}/archive`, { messageIds: [first.id] })
+  assert.deepEqual((await inbox(one.browser, 'archive')).map(message => message.id), [first.id])
+  assert.equal((await two.browser.request(`${mail}/${first.id}`)).status, 400)
+  assert.deepEqual(await inbox(one.browser, 'sent'), [])
 })

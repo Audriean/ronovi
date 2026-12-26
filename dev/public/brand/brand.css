@@ -9,7 +9,7 @@
 .ronovi-bell svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ronovi-bell b { position: absolute; top: 2px; right: 0; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #335fff; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
 
-.shopping-cart-btn-container, .shopping-cart-add-remove-btn-container, .enable-three-dee, .item-report-button,
+.shopping-cart-btn-container, .shopping-cart-add-remove-btn-container, .enable-three-dee, .currently-wearing-avatar-with-background .avatar-toggle-button, .item-report-button,
 .item-details-info-header .btn-generic-more-sm { display: none !important; }
 
 .ryzon-discord-verify { display: grid; gap: 8px; }
@@ -87,11 +87,9 @@ li:has(> a[href*="/games/"] > img.width-full:only-child) { display: none !import
   .ronovi-home-games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.ronovi-has-avatar > :not(.ronovi-avatar-stage) { visibility: hidden; }
-.ronovi-has-avatar .ronovi-avatar-stage { position: absolute; inset: 0; border-radius: 8px; }
 .ronovi-avatar-stage { background: linear-gradient(#cfe3f5, #f3f7fb); overflow: hidden; }
 .dark-theme .ronovi-avatar-stage { background: linear-gradient(#2b3342, #1b1d24); }
-.ronovi-avatar-canvas { display: block; cursor: grab; touch-action: pan-y; }
+.ronovi-avatar-stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ronovi-avatar-page { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: 12px 32px; padding: 24px 12px; }
 .ronovi-avatar-page h1 { grid-column: 1 / -1; }
 .ronovi-avatar-page h2 { margin: 16px 0 8px; font-size: 20px; }
