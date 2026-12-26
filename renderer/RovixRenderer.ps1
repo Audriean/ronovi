@@ -15,7 +15,9 @@ function Say($text, $color = 'Gray') { Write-Host ('{0:HH:mm:ss}  {1}' -f (Get-D
 function Read-Settings {
   if ($env:RENDER_KEY) { return [pscustomobject]@{ rccFolder = ''; robloxKey = ''; key = $env:RENDER_KEY.Trim() } }
   if (Test-Path $settingsFile) {
-    $saved = Get-Content $settingsFile -Raw | ConvertFrom-Json
+    # People paste folders with single backslashes and keys that were split over lines, so both are put right first.
+    $text = (Get-Content $settingsFile -Raw) -replace '[\r\n]+' -creplace '(?<!\\)((?:\\\\)*)\\(?!\\|u[0-9a-f]{4})', '$1\\'
+    $saved = $text | ConvertFrom-Json
     if (-not $saved.PSObject.Properties['robloxKey']) { $saved | Add-Member robloxKey ''; Save-Settings $saved }
     return $saved
   }

@@ -15,7 +15,9 @@ process.on('uncaughtException', err => {
 // The avatar program reads the same file, so the two always share a key.
 const settingsFile = path.join(root, 'renderer/settings.json')
 if (!existsSync(settingsFile)) writeFileSync(settingsFile, JSON.stringify({ rccFolder: '', robloxKey: '', key: randomBytes(32).toString('hex') }, null, 2))
-process.env.RENDER_KEY = JSON.parse(readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/, '')).key
+// People paste folders with single backslashes and keys that were split over lines, so both are put right first, as in RovixRenderer.ps1.
+const settings = readFileSync(settingsFile, 'utf8').replace(/^\uFEFF|[\r\n]+/g, '').replace(/(?<!\\)((?:\\\\)*)\\(?!\\|u[0-9a-f]{4})/g, '$1\\\\')
+process.env.RENDER_KEY = JSON.parse(settings).key
 
 await import('./preview.mjs')
 const { dataDir } = await import('./sqlite.mjs')
