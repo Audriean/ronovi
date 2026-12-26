@@ -9,6 +9,9 @@
 .ronovi-bell svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ronovi-bell b { position: absolute; top: 2px; right: 0; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #335fff; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
 
+.shopping-cart-btn-container, .shopping-cart-add-remove-btn-container, .enable-three-dee, .item-report-button,
+.item-details-info-header #edit-avatar-button, .item-details-info-content #edit-avatar-button, .item-details-info-header .btn-generic-more-sm { display: none !important; }
+
 .ryzon-discord-verify { display: grid; gap: 8px; }
 .ryzon-discord-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 8px; background: #5865f2; color: #fff !important; font-weight: 600; text-decoration: none !important; cursor: pointer; }
 .ryzon-discord-btn:hover { background: #4a57e0; }

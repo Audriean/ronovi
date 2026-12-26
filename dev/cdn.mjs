@@ -1,6 +1,6 @@
 export const cdnHosts = {
   js: 'js.rbxcdn.com', css: 'css.rbxcdn.com', static: 'static.rbxcdn.com', images: 'images.rbxcdn.com',
-  'www-assets': 'www-assets.roblox.com', 'cms-media': 'cms-media.roblox.com', foundation: 'cdn.foundation.roblox.com',
+  tr: 'tr.rbxcdn.com', 'www-assets': 'www-assets.roblox.com', 'cms-media': 'cms-media.roblox.com', foundation: 'cdn.foundation.roblox.com',
 }
 // Keeps pages from reaching roblox.com if a URL slips past rewrite().
 export const csp = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; form-action 'self'"

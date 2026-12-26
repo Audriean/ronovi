@@ -4,6 +4,7 @@ import { ApiError, csrfFor, readJson, sameText } from './http.mjs'
 import * as accounts from './accounts.mjs'
 import * as discord from './discord.mjs'
 import { cdn, cdnHosts, csp, rewrite } from './cdn.mjs'
+import { findItem } from './catalog.mjs'
 import { festive } from './christmas.mjs'
 import { handleStaff } from './staff.mjs'
 import { siteApi } from './site-api.mjs'
@@ -47,7 +48,7 @@ const routes = [
   [/^\/login\/forgot-password(-or-username)?$/, 'forgot'],
 ]
 // No data behind these yet. /_preview still renders them.
-const noRecords = new Set(['item', 'bundle', 'badge', 'game', 'community', 'community-configure'])
+const noRecords = new Set(['badge', 'game', 'community', 'community-configure'])
 const redirects = {
   '/games': '/charts', '/premium': '/plus', '/login': '/', '/newlogin': '/', '/__admin': '/staff',
   '/giftcards-us': '/giftcards', '/signup': '/?mode=signup', '/CreateAccount': '/?mode=signup',
@@ -224,7 +225,8 @@ async function route(origin, req, res) {
   if (named) return sendHtml(res, await capturePage(origin, named, user ?? previewUser, pageId))
   const name = routes.find(([pattern]) => pattern.test(pathname))?.[1]
   if (name && !user && !['forgot', 'download'].includes(name)) return redirect(res, '/?mode=login&returnUrl=' + encodeURIComponent(pathname))
-  const missing = noRecords.has(name) || (/^\/users\/\d+\//.test(pathname) && !get('SELECT 1 FROM users WHERE id = ?', Number(pageId)))
+  const listed = name === 'item' || name === 'bundle'
+  const missing = noRecords.has(name) || (listed && await findItem(name === 'item' ? 'Asset' : 'Bundle', Number(pageId)).then(item => !item, () => false)) || (/^\/users\/\d+\//.test(pathname) && !get('SELECT 1 FROM users WHERE id = ?', Number(pageId)))
   if (name && !missing) return sendHtml(res, await capturePage(origin, name, user ?? previewUser, pageId, name === 'home' && pathname !== '/home'))
   return sendHtml(res, await capturePage(origin, user ? 'notfound' : 'notfound-anon', user ?? previewUser, pageId), 404)
 }

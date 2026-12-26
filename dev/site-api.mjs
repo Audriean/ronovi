@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { all, get } from './db.mjs'
 import { logout } from './accounts.mjs'
+import { catalogApi, thumbnails } from './catalog.mjs'
 import { socialRoutes } from './social.mjs'
 import { page, publicUser } from './shapes.mjs'
 
@@ -16,7 +17,6 @@ const settings = user => ({
   MyAccountSecurityModel: { IsEmailSet: false, IsEmailVerified: false, IsTwoStepEnabled: false, ShowSignOutFromAllSessions: false, TwoStepVerificationViewModel: { UserId: user.id, IsEnabled: false, CodeLength: 6, ValidCodeCharacters: null } },
   ApiProxyDomain: null, AccountSettingsApiDomain: null, AuthDomain: null,
 })
-const placeholder = type => `/brand/placeholder-${{ GameThumbnail: 'wide', Avatar: 'avatar' }[type] ?? 'square'}.png`
 const reported = new Set()
 
 const routes = [
@@ -33,21 +33,25 @@ const routes = [
   })],
   ['GET', /^\/my\/settings\/json$/, ({ user }) => user && settings(user)],
   ['GET', /^\/_h\/economy\/v1\/users\/\d+\/currency$/, ({ user }) => user && { robux: user.credits }],
-  // Every balance change on this server comes from staff, which the page files under adjustments.
-  ['GET', /^\/_h\/apis\/transaction-records\/v1\/users\/\d+\/transactions$/, ({ user, query }) => user && page(query.get('transactionType')?.toLowerCase() !== 'csadjustment' ? []
-    : all('SELECT * FROM transactions WHERE userId = ? ORDER BY id DESC LIMIT 100', user.id).map(t => ({
-      id: t.id, idHash: t.id.toString(16).padStart(8, '0'), transactionType: 'CS Adjustment', created: new Date(t.createdAt).toISOString(), isPending: false,
+  ['GET', /^\/_h\/apis\/transaction-records\/v1\/users\/\d+\/transactions$/, ({ user, query }) => {
+    if (!user) return
+    const kind = { csadjustment: 'adjustment', purchase: 'purchase' }[query.get('transactionType')?.toLowerCase()]
+    return page(!kind ? [] : all('SELECT * FROM transactions WHERE userId = ? AND kind = ? ORDER BY id DESC LIMIT 100', user.id, kind).map(t => ({
+      id: t.id, idHash: t.id.toString(16).padStart(8, '0'), transactionType: kind === 'purchase' ? 'Purchase' : 'CS Adjustment', created: new Date(t.createdAt).toISOString(), isPending: false,
       agent: { id: 0, type: 'User', name: 'Rovix' }, details: { name: t.description }, currency: { amount: t.amount, type: 'Robux' }, purchaseToken: null,
-    })))],
-  ['GET', /^\/_h\/apis\/transaction-records\/v1\/users\/\d+\/transaction-types$/, ({ user }) => user && {
-    HasPurchase: false, HasSale: false, HasCurrencyPurchase: false, HasPremiumStipend: false, HasPendingRobux: false,
-    HasCSAdjustment: !!get('SELECT id FROM transactions WHERE userId = ? LIMIT 1', user.id),
+    })))
+  }],
+  ['GET', /^\/_h\/apis\/transaction-records\/v1\/users\/\d+\/transaction-types$/, ({ user }) => {
+    if (!user) return
+    const has = kind => !!get('SELECT id FROM transactions WHERE userId = ? AND kind = ? LIMIT 1', user.id, kind)
+    return { HasPurchase: has('purchase'), HasSale: false, HasCurrencyPurchase: false, HasPremiumStipend: false, HasPendingRobux: false, HasCSAdjustment: has('adjustment') }
   }],
   ['GET', /^\/_h\/apis\/transaction-records\/v1\/users\/\d+\/transaction-totals$/, ({ user, query }) => {
     if (!user) return
     const days = { Day: 1, Week: 7, Month: 30, Year: 365 }[query.get('timeFrame')]
-    const sums = get('SELECT COALESCE(SUM(MAX(amount, 0)), 0) AS incoming, COALESCE(SUM(MIN(amount, 0)), 0) AS outgoing FROM transactions WHERE userId = ? AND createdAt >= ?', user.id, days ? Date.now() - days * 86400000 : 0)
-    return { salesTotal: 0, purchasesTotal: 0, currencyPurchasesTotal: 0, premiumStipendsTotal: 0, groupPayoutsTotal: 0, pendingRobuxTotal: 0, csAdjustmentTotal: sums.incoming + sums.outgoing, incomingRobuxTotal: sums.incoming, outgoingRobuxTotal: sums.outgoing }
+    const sums = get(`SELECT COALESCE(SUM(MAX(amount, 0)), 0) AS incoming, COALESCE(SUM(MIN(amount, 0)), 0) AS outgoing, COALESCE(SUM(CASE WHEN kind = 'purchase' THEN amount END), 0) AS purchases
+      FROM transactions WHERE userId = ? AND createdAt >= ?`, user.id, days ? Date.now() - days * 86400000 : 0)
+    return { salesTotal: 0, purchasesTotal: sums.purchases, currencyPurchasesTotal: 0, premiumStipendsTotal: 0, groupPayoutsTotal: 0, pendingRobuxTotal: 0, csAdjustmentTotal: sums.incoming + sums.outgoing - sums.purchases, incomingRobuxTotal: sums.incoming, outgoingRobuxTotal: sums.outgoing }
   }],
 
   ['POST', /^\/_h\/apis\/user-profile-api\/v1\/user\/profiles\/get-profiles$/, ({ body }) => ({
@@ -56,14 +60,12 @@ const routes = [
       .map(u => ({ userId: u.id, names: { combinedName: u.displayName, username: u.username, displayName: u.displayName, alias: '', contactName: '', platformName: '' }, isVerified: !!u.verified, isDeleted: false, platformProfileId: '' })),
   })],
 
-  ['POST', /^\/_h\/thumbnails\/v1\/batch$/, ({ body }) => ({
-    data: (Array.isArray(body) ? body : []).slice(0, 100).map(item => ({
-      requestId: item?.requestId ?? null, errorCode: 0, errorMessage: '', targetId: Number(item?.targetId) || 0, state: 'Completed', imageUrl: placeholder(item?.type), version: 'TN3',
-    })),
-  })],
-  ['GET', /^\/_h\/thumbnails\/v1\/(?:users\/[\w-]+|assets|games\/icons|places\/gameicons|groups\/icons|bundles\/thumbnails|badges\/icons)$/, ({ query }) => ({
-    data: [...query.entries()].filter(([key]) => /ids$/i.test(key)).flatMap(([, ids]) => ids.split(',')).slice(0, 100).map(id => ({ targetId: Number(id) || 0, state: 'Completed', imageUrl: placeholder(), version: 'TN3' })),
-  })],
+  ['POST', /^\/_h\/thumbnails\/v1\/batch$/, async ({ body, user }) => ({ data: await thumbnails(!Array.isArray(body) ? [] : user ? body : body.map(item => ({ ...item, type: 'Signed out' }))) })],
+  ['GET', /^\/_h\/thumbnails\/v1\/(users\/[\w-]+|assets|games\/icons|places\/gameicons|groups\/icons|bundles\/thumbnails|badges\/icons)$/, async ({ query, match, user }) => {
+    const type = user && { assets: 'Asset', 'bundles/thumbnails': 'BundleThumbnail' }[match[1]]
+    const ids = [...query.entries()].filter(([key]) => /ids(\[\])?$/i.test(key)).flatMap(([, value]) => value.split(','))
+    return { data: await thumbnails(ids.map(targetId => ({ targetId, type, size: query.get('size') }))) }
+  }],
   ['GET', /^\/_h\/metrics\/v1\/thumbnails\/metadata$/, () => ({})],
 
   ['GET', /^\/_h\/apis\/games-autocomplete\/v1\/get-suggestion\/(.+)$/, ({ match }) => ({ prefix: match[1], algorithmName: 'site', entries: [] })],
@@ -74,18 +76,9 @@ const routes = [
     contentMetadata: { Game: {}, CatalogAsset: {}, CatalogBundle: {}, RecommendedFriend: {}, GameCoPlay: {} }, nextPageToken: '',
   })],
   ['GET', /^\/_h\/apis\/explore-api\/v1\/get-sorts$/, () => ({ sorts: [], nextSortsPageToken: '' })],
-  ['GET', /^\/_h\/catalog\/v2\/search\/items\/details$/, () => page()],
-  ['GET', /^\/_h\/catalog\/v1\/catalog\/metadata$/, () => ({ numberOfCatalogItemsToDisplayOnSplash: 0, isCatalogSortsFromApiEnabled: false, is3dInEachItemCardEnabled: false, timeoutOn3dThumbnailRequestInMs: 0, isPremiumPriceOnItemTilesEnabled: false, isPremiumIconOnItemTilesEnabled: false, isPremiumSortEnabled: false })],
-  ['GET', /^\/_h\/catalog\/v1\/search\/navigation-menu-items$/, () => ({
-    defaultGearSubcategory: null, defaultCategory: 1, defaultCategoryIdForRecommendedSearch: 1, defaultCreator: 0, defaultCurrency: 0, defaultSortType: 0, defaultSortAggregation: 5,
-    categoriesWithCreator: [], robloxUserId: 1, robloxUserName: 'Rovix', gearSubcategory: null, allCategories: null, freeFilter: null, customRobuxFilter: null, robuxFilter: null,
-    categories: [{ category: 'All', assetTypeIds: [], bundleTypeIds: [], categoryId: 1, name: 'All', orderIndex: 1, subcategories: [], isSearchable: true }],
-    sortMenu: { sortOptions: [{ sortType: 0, sortOrder: 2, name: 'Relevance', isSelected: false, hasSubMenu: false, isPriceRelated: false }], sortAggregations: [] },
-    creatorFilters: [], priceFilters: [], salesTypeFilters: [], unavailableFilters: [],
-  })],
+  ['GET', /^\/_h\/catalog\/v1\/catalog\/metadata$/, () => ({ numberOfCatalogItemsToDisplayOnSplash: 0, isCatalogSortsFromApiEnabled: true, is3dInEachItemCardEnabled: false, timeoutOn3dThumbnailRequestInMs: 0, isPremiumPriceOnItemTilesEnabled: false, isPremiumIconOnItemTilesEnabled: false, isPremiumSortEnabled: false })],
   ['GET', /^\/_h\/privatemessages\/v1\/messages$/, () => ({ collection: [], totalCollectionSize: 0, totalPages: 0, pageNumber: 0 })],
   ['GET', /^\/_h\/privatemessages\/v1\/announcements(?:\/metadata)?$/, () => ({ collection: [], totalCollectionSize: 0, numOfAnnouncements: 0 })],
-  ['GET', /^\/_h\/inventory\/v2\/users\/\d+\/inventory/, () => page()],
   ['GET', /^\/_h\/groups\/v1\/users\/\d+\/groups\/roles$/, () => ({ data: [] })],
   ['GET', /^\/_h\/trades\/v1\/trades\/inbound\/count$/, () => ({ count: 0 })],
   ['GET', /^\/_h\/privatemessages\/v1\/messages\/unread\/count$/, () => ({ count: 0 })],
@@ -102,6 +95,8 @@ const routes = [
     layers: Object.fromEntries(Object.keys(body.layers ?? {}).slice(0, 200).map(name => [name, { parameters: {} }])),
   })],
   ['GET', /^\/_h\/apis\/product-experimentation-platform\/v1\/projects\/\d+\/layers\/[^/]+\/values$/, () => ({})],
+  // The transactions page waits for this before it asks for its totals.
+  ['GET', /^\/_h\/apis\/fiat-paid-access-service\/v1\/purchase\/check-by-user$/, () => ({ hasPurchases: false })],
   ['GET', /^\/_h\/apis\/subscriptions\/v2\/products$/, () => ({ productKeys: [], products: [] })],
   ['GET', /^\/_h\/apis\/subscriptions\/v2\/user\/subscriptions$/, () => ({ subscriptions: [], hasMore: false, cursor: null })],
   ['GET', /^\/_h\/users\/v1\/gender$/, ({ user }) => user && { gender: user.gender }],
@@ -124,11 +119,12 @@ const routes = [
   ['GET', /^\/_h\/groups\/v1\/groups\/search(?:\/lookup)?$/, () => page()],
   ['GET', /^\/_h\/trades\/v[12]\/trades\/\w+$/, () => page()],
   ['GET', /^\/_h\/games\/v2\/users\/\d+\/(?:games|favorite\/games)$/, () => page()],
-  ['GET', /^\/_h\/(?:catalog|inventory)\/v1\/(?:favorites\/)?users\/\d+\/favorites\/\d+\/assets$/, () => page()],
   ['POST', /^\/_h\/apis\/account-switcher\/v1\/getLoggedInUsersMetadata$/, () => ({ users: [] })],
 ]
 
-export function siteApi(context) {
+export async function siteApi(context) {
+  const fromCatalog = await catalogApi(context)
+  if (fromCatalog) return fromCatalog.result
   const { method, pathname } = context
   for (const [verb, pattern, handler] of routes) {
     const match = verb === method && pathname.match(pattern)

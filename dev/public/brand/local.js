@@ -72,6 +72,21 @@
       if (!node.children.length && node.textContent.trim() === 'Unchecked') (node.closest('[class*="badge"], [class*="chip"]') ?? node.parentElement).hidden = true
   }
 
+  // Marketplace creators are Roblox accounts, so they have no profile here.
+  function unlinkCreators() {
+    for (const link of document.querySelectorAll('a[href^="/users/0/"], a[href^="/groups/0/"], a[href^="/communities/0/"]')) link.removeAttribute('href')
+  }
+
+  async function nameCreator(type, id) {
+    const res = await fetch(`/_h/catalog/v1/catalog/items/${id}/details?itemType=${type}`)
+    if (!res.ok) return
+    const { creatorName } = await res.json()
+    watch(document.body, () => {
+      const label = document.querySelector('.item-details-creator-container .text-label')
+      if (label && !label.textContent) label.textContent = `By ${creatorName}`
+    })
+  }
+
   async function save(method, path, body) {
     const send = token => fetch(path, { method, headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify(body) })
     let res = await send('')
@@ -154,6 +169,9 @@
   watch(document.body, localLinks)
   watch(document.body, addMenuLinks)
   watch(document.body, hideAgeLabel)
+  watch(document.body, unlinkCreators)
+  const item = page.match(/^\/(catalog|bundles)\/(\d+)/)
+  if (item) nameCreator(item[1] === 'bundles' ? 'bundle' : 'asset', item[2]).catch(() => {})
   if (document.getElementById('header')) fetch('/_h/friends/v1/user/friend-requests/count').then(res => res.ok ? res.json() : null).then(found => {
     if (found) watch(document.body, () => addBell(found.count))
   }).catch(() => {})

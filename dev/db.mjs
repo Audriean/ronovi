@@ -83,6 +83,17 @@ exec(`
     details TEXT NOT NULL,
     createdAt INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS catalogCache (key TEXT PRIMARY KEY, value TEXT NOT NULL, fetchedAt INTEGER NOT NULL);
+  ${['inventory', 'favorites'].map(name => `CREATE TABLE IF NOT EXISTS ${name} (
+    userId INTEGER NOT NULL REFERENCES users(id),
+    itemType TEXT NOT NULL,
+    itemId INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    assetType INTEGER NOT NULL,
+    creatorName TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    PRIMARY KEY (userId, itemType, itemId)
+  );`).join('\n  ')}
   CREATE TABLE IF NOT EXISTS temporary (
     kind TEXT NOT NULL,
     key TEXT NOT NULL,
@@ -99,6 +110,7 @@ const added = {
     tier: 'INTEGER NOT NULL DEFAULT 0', tierPaid: 'INTEGER NOT NULL DEFAULT 0',
     twoStep: "TEXT NOT NULL DEFAULT 'none'", totpKey: 'TEXT', totpStep: 'INTEGER NOT NULL DEFAULT 0',
   },
+  transactions: { kind: "TEXT NOT NULL DEFAULT 'adjustment'" },
   sessions: { device: "TEXT NOT NULL DEFAULT 'Unknown device'", lastSeen: 'INTEGER NOT NULL DEFAULT 0' },
 }
 for (const [table, columns] of Object.entries(added)) {
