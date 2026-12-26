@@ -15,7 +15,9 @@ function Say($text, $color = 'Gray') { Write-Host ('{0:HH:mm:ss}  {1}' -f (Get-D
 function Read-Settings {
   if ($env:RENDER_KEY) { return [pscustomobject]@{ rccFolder = ''; robloxKey = ''; key = $env:RENDER_KEY.Trim() } }
   if (Test-Path $settingsFile) {
-    $saved = Get-Content $settingsFile -Raw | ConvertFrom-Json
+    # People paste folders with single backslashes and keys that were split over lines, so both are put right first.
+    $text = (Get-Content $settingsFile -Raw) -replace '[\r\n]+' -creplace '(?<!\\)((?:\\\\)*)\\(?!\\|u[0-9a-f]{4})', '$1\\'
+    $saved = $text | ConvertFrom-Json
     if (-not $saved.PSObject.Properties['robloxKey']) { $saved | Add-Member robloxKey ''; Save-Settings $saved }
     return $saved
   }
@@ -29,6 +31,22 @@ function Read-Settings {
 }
 # A key that comes from the environment isn't written to disk.
 function Save-Settings($settings) { if (-not $env:RENDER_KEY) { $settings | ConvertTo-Json | Set-Content $settingsFile -Encoding ASCII } }
+
+# The Roblox key is kept in the Windows profile, encrypted for this Windows user, so it outlives this folder.
+$savedKey = Join-Path (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Rovix') 'roblox-key.txt'
+function Read-SavedKey {
+  if ($RccHost -or -not (Test-Path $savedKey)) { return '' }
+  try { return (New-Object Net.NetworkCredential('', (ConvertTo-SecureString ([IO.File]::ReadAllText($savedKey).Trim())))).Password } catch { return '' }
+}
+function Save-Key($key) {
+  if ($RccHost) { return }
+  try {
+    New-Item (Split-Path $savedKey) -ItemType Directory -Force | Out-Null
+    [IO.File]::WriteAllText($savedKey, (ConvertFrom-SecureString (ConvertTo-SecureString $key -AsPlainText -Force)))
+    if ((Read-SavedKey) -cne $key) { throw 'It could not be read back.' }
+  } catch { Say "The key could not be saved for next time: $($_.Exception.Message)" Yellow; return }
+  if ($settings.robloxKey) { $settings.robloxKey = ''; Save-Settings $settings }
+}
 
 function Find-Rcc($settings) {
   $folder = @($RccFolder, $settings.rccFolder, $PSScriptRoot, (Split-Path $PSScriptRoot)) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'RCCService.exe')) } | Select-Object -First 1
@@ -128,14 +146,62 @@ function New-Avatar($job) {
   return @{ id = $job.id; body = $result[0] -replace '\s'; head = $result[1] -replace '\s'; missing = $absent }
 }
 
+# Reads one key press at a time, because a normal question cuts long keys off. Shows stars, so the key can't end up in a screenshot.
+function Read-Key {
+  Write-Host '  Paste it here (right-click or Ctrl+V), then press Enter: ' -NoNewline
+  $text = New-Object Text.StringBuilder
+  while ($true) {
+    $press = [Console]::ReadKey($true)
+    $char = $press.KeyChar
+    if ($press.Key -eq 'Enter') {
+      # A key that was copied over several lines brings its line ends along.
+      Start-Sleep -Milliseconds 300
+      if ([Console]::KeyAvailable) { continue }
+      break
+    }
+    if ($press.Key -eq 'Backspace') { if ($text.Length) { $text.Length--; Write-Host "`b `b" -NoNewline }; continue }
+    $added = if ([int]$char -eq 22) { [string](Get-Clipboard -Raw) } else { [string]$char }
+    foreach ($one in $added.ToCharArray()) {
+      if ([int]$one -le 32 -or $one -eq '"') { continue }
+      [void]$text.Append($one)
+      if ($text.Length -le 20) { Write-Host '*' -NoNewline }
+    }
+  }
+  Write-Host "  ($($text.Length) characters)"
+  return $text.ToString()
+}
+# Roblox only gives this shirt out with a key.
+function Test-Key($key) {
+  try { $answer = [RovixAssets]::Check(6786214304, $key) } catch { Say "Roblox could not be asked about the key: $($_.Exception.InnerException.Message)" Yellow; return $true }
+  if ($null -eq $answer) { Say 'Roblox API key: works. Newer clothes can be drawn.' Green; return $true }
+  Say "Roblox API key: refused. Roblox answered: $answer" Red
+  return $false
+}
+# Asks until there is a key that works or the player goes on without one.
+function Request-Key($key) {
+  $ask = -not $RccHost -and -not $Once -and -not [Console]::IsInputRedirected
+  while ($true) {
+    if ($key -and (Test-Key $key)) { if ($settings.robloxKey -or $key -cne (Read-SavedKey)) { Save-Key $key }; return $key }
+    if (-not $key) { Say 'Roblox API key: none, so newer clothes can not be drawn.' Yellow }
+    if (-not $ask) { return $key }
+    Write-Host ''
+    Write-Host '  Make a key at https://create.roblox.com/dashboard/credentials' -ForegroundColor White
+    Write-Host '  Add "legacy-assets" to it with the permission legacy-asset:manage, and allow the IP address 0.0.0.0/0.'
+    Write-Host '  To go on without a key, only press Enter.'
+    $answer = Read-Key
+    Write-Host ''
+    if (-not $answer) { return $key }
+    $key = $answer
+  }
+}
+
 function Send-Site($path, $body) {
   $json = ConvertTo-Json $body -Depth 5 -Compress
   Invoke-RestMethod "$Site/api/render/$path" -Method Post -TimeoutSec 60 -ContentType 'application/json' -Headers @{ Authorization = "Bearer $($settings.key)" } -Body $json
 }
 
 $settings = Read-Settings
-if ($RobloxKey) { $settings.robloxKey = $RobloxKey; Save-Settings $settings }
-$roblox = "$(@($RobloxKey, $env:ROBLOX_KEY, $settings.robloxKey) | Where-Object { $_ } | Select-Object -First 1)".Trim()
+$roblox = "$(@($RobloxKey, $env:ROBLOX_KEY, $settings.robloxKey, (Read-SavedKey)) | Where-Object { $_ } | Select-Object -First 1)" -replace '\s'
 $folder = Find-Rcc $settings
 $exe = Join-Path $folder 'RCCService.exe'
 if (-not $SkipFirewall -and -not $RccHost) { Protect-Rcc $exe }
@@ -150,7 +216,11 @@ $namespace = $found.Value
 
 Say "Site: $Site" Cyan
 Say "RCCService: $folder" Cyan
-if ($roblox) { Say 'Roblox API key: set' Cyan } else { Say 'Roblox API key: none, so newer clothes can not be drawn.' Yellow }
+$roblox = Request-Key $roblox
+# With a new key, avatars that miss something are drawn again.
+$keyFile = Join-Path $store 'key-used'
+$keyName = if ($roblox) { [RovixAssets]::Name($roblox) } else { '' }
+$again = $keyName -and -not ((Test-Path $keyFile) -and [IO.File]::ReadAllText($keyFile) -eq $keyName)
 # The first drawing after a start is slow, so it happens before anyone waits for it.
 $gray = '#a3a2a5'
 $blank = [pscustomobject]@{ id = ''; items = @(); colors = [pscustomobject]@{ head = $gray; torso = $gray; leftArm = $gray; rightArm = $gray; leftLeg = $gray; rightLeg = $gray } }
@@ -161,7 +231,8 @@ try {
   while ($true) {
     $job = $null
     try {
-      $job = (Send-Site 'next' @{ version = 2 }).job
+      $job = (Send-Site 'next' @{ version = 2; again = [bool]$again }).job
+      if ($again) { [IO.File]::WriteAllText($keyFile, $keyName); $again = $false }
       if (-not $connected) { Say 'Connected. Avatars are drawn as players change them. Keep this window open.' Green; $connected = $true }
     } catch {
       $connected = $false

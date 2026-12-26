@@ -42,7 +42,12 @@ export function picture(url, className = '') {
   }
   return box
 }
-export const head = (person, className = '') => h('span', { class: `rx-head ${className}` }, picture(person.head), person.online && h('b', { class: 'rx-online', title: 'Online' }, svg('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0z"/></svg>')))
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+// Avatar frames only move on big pictures, because a moving one is about 700 KB.
+export const frameImage = (frame, moving) => frame && h('img', { class: 'rx-frame', src: moving && !calm() ? frame.url : frame.still, alt: '' })
+export const plateMedia = (plate, className = 'rx-plate') => plate && (calm() ? h('img', { class: className, src: plate.still, alt: '' })
+  : h('video', { class: className, src: plate.url, poster: plate.still, autoplay: true, muted: true, loop: true, playsInline: true, 'aria-hidden': 'true' }))
+export const head = (person, className = '') => h('span', { class: `rx-head ${className}` }, picture(person.head), frameImage(person.frame, className === 'big'), person.online && h('b', { class: 'rx-online', title: 'Online' }, svg('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0z"/></svg>')))
 
 const price = item => item.price === undefined ? '' : item.price === null ? 'Off Sale' : item.price === 0 ? 'Free' : [h('span', { class: 'icon icon-regular-robux rx-credits', role: 'img', 'aria-label': 'Credits' }), number(item.price)]
 export const label = text => text && h('span', { class: 'rx-label' }, 'LIMITED', text.endsWith('U') && h('b', {}, 'U'))

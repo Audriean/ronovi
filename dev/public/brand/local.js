@@ -27,14 +27,27 @@
       if (name) draw(icon, name)
     }
     const profile = menu.querySelector('li:first-child > a[href*="/users/profile"]')
-    if (profile && site.background && !profile.querySelector('.rovix-menu-background')) {
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches, media = document.createElement(site.background.video ? 'video' : 'img')
-      if (site.background.video) Object.assign(media, { muted: true, loop: true, autoplay: !still, playsInline: true })
-      else media.alt = ''
-      media.src = site.background.url
-      media.className = 'rovix-menu-background'
-      profile.classList.add('rovix-has-background')
-      profile.prepend(media)
+    // A nameplate goes before the background when the player has both.
+    const behind = site.plate ? { url: site.plate.url, still: site.plate.still, video: true, kind: 'plate' } : site.background && { ...site.background, kind: 'background' }
+    const old = profile?.querySelector('.rovix-menu-background')
+    if (profile && old?.getAttribute('src') !== behind?.url && old?.dataset.url !== behind?.url) {
+      old?.remove()
+      profile.classList.remove('rovix-has-background', 'rovix-has-plate')
+      if (behind) {
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, moves = behind.video && !(calm && behind.still), media = document.createElement(moves ? 'video' : 'img')
+        if (moves) Object.assign(media, { muted: true, loop: true, autoplay: !calm, playsInline: true, poster: behind.still ?? '' })
+        else media.alt = ''
+        media.src = moves ? behind.url : behind.still ?? behind.url
+        media.dataset.url = behind.url
+        media.className = 'rovix-menu-background'
+        profile.classList.add(`rovix-has-${behind.kind}`)
+        profile.prepend(media)
+      }
+    }
+    const face = profile?.querySelector('.thumbnail-2d-container')?.parentElement
+    if (face && face.querySelector('.rovix-menu-frame')?.getAttribute('src') !== site.frame?.still) {
+      face.querySelector('.rovix-menu-frame')?.remove()
+      if (site.frame) face.append(Object.assign(document.createElement('img'), { className: 'rovix-menu-frame', src: site.frame.still, alt: '' }))
     }
     if (menu.querySelector('.ronovi-menu-link')) return
     const last = [...menu.querySelectorAll('li')].findLast(item => /\/(communities|groups)/.test(item.querySelector('a')?.getAttribute('href')))
@@ -123,6 +136,7 @@
 
   addNotice()
   watch(document.body, localLinks)
+  site.dressMenu = dressMenu
   watch(document.body, dressMenu)
   watch(document.body, hideAgeLabel)
   watch(document.body, unlinkCreators)

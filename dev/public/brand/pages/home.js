@@ -8,7 +8,7 @@ const games = (title, count, offset) => h('section', {}, h('div', { class: 'rono
 page(async () => {
   const [me, friends] = await Promise.all([api(`/api/ronovi/profile/${window.rovix.id}`), api('/api/ronovi/friends')])
   show(h('div', { class: 'ronovi-home' },
-    h('div', { class: 'ronovi-home-hello' }, h('a', { href: '/users/profile', 'aria-label': 'Your profile' }, head({ head: me.picture.head }, 'big')), h('h1', {}, `Hello, ${me.displayName}`)),
+    h('div', { class: 'ronovi-home-hello' }, h('a', { href: '/users/profile', 'aria-label': 'Your profile' }, head({ head: me.picture.head, frame: me.frame }, 'big')), h('h1', {}, `Hello, ${me.displayName}`)),
     h('section', {}, h('div', { class: 'ronovi-home-heading' }, h('h2', {}, `Friends (${friends.counts.friends})`), h('a', { href: '/users/friends' }, 'See All →')),
       h('div', { class: 'ronovi-home-people' },
         h('a', { class: 'rx-person', href: '/users/friends' }, h('span', { class: 'rx-head plus' }, '+', friends.requests > 0 && h('b', {}, friends.requests > 99 ? '99+' : friends.requests)), h('span', {}, 'Add Friends')),

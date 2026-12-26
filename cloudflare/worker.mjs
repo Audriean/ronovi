@@ -1,13 +1,18 @@
 import { DurableObject } from 'cloudflare:workers'
-import { cdnHosts, csp, localize } from '../dev/cdn.mjs'
+import { cdnHosts, csp, localize, sourceOf } from '../dev/cdn.mjs'
 import { fixedAnswer } from '../dev/fixed.mjs'
+import { lock } from './lock.mjs'
 import { useStorage } from './sqlite.mjs'
 
 const DAY = 24 * 60 * 60
 
 export default {
   async fetch(request, env, ctx) {
+    const locked = await lock(request, env)
+    if (locked) return locked
     const url = new URL(request.url)
+    // These never need the database.
+    if (/^\/(brand\/|staff\/(fonts\/|.+\.(js|css)$))/.test(url.pathname)) return env.ASSETS.fetch(request)
     const asset = url.pathname.match(/^\/cdn\/([a-z-]+)\/(.+)$/)
     if (asset && Object.hasOwn(cdnHosts, asset[1]) && request.method === 'GET') return cdn(url, asset[1], asset[2], ctx)
     const fixed = await fixedAnswer(request.method, url.pathname, () => request.clone().json().then(body => body ?? {}, () => ({})))
@@ -32,9 +37,9 @@ async function cdn(url, key, rest, ctx) {
   const cacheKey = url.origin + url.pathname
   const cached = await caches.default.match(cacheKey)
   if (cached) return cached
-  const source = await fetch(`https://${cdnHosts[key]}/${rest}`, { signal: AbortSignal.timeout(20000) })
+  const source = await fetch(sourceOf(key, rest), { signal: AbortSignal.timeout(20000) })
   const type = source.headers.get('content-type') ?? 'application/octet-stream'
-  const headers = { 'Content-Type': source.ok ? type : 'text/plain', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': source.ok ? `public, max-age=${DAY}` : 'no-store' }
+  const headers = { 'Content-Type': source.ok ? type : 'text/plain', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': source.ok ? `public, max-age=${key === 'discord' ? 30 * DAY : DAY}` : 'no-store' }
   if (!source.ok) return new Response('', { status: source.status, headers })
   const response = new Response(/javascript|css|json/.test(type) ? localize(await source.text(), url.origin) : source.body, { headers })
   ctx.waitUntil(caches.default.put(cacheKey, response.clone()))

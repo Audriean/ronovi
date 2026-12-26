@@ -73,6 +73,10 @@ export function redraw(userId) {
   run('UPDATE renders SET tries = 0, claimedAt = 0, redo = 1, spin = 0, spinTries = 0 WHERE id = (SELECT renderId FROM users WHERE id = ?)', userId)
   announce('work')
 }
+// For when the program can suddenly get more items, for example with a new Roblox key.
+function redrawIncomplete() {
+  run("UPDATE renders SET tries = 0, claimedAt = 0, redo = 1, spin = 0, spinTries = 0 WHERE missing != '[]' AND id IN (SELECT renderId FROM users)")
+}
 export function retryAll() {
   const { changes } = run(`UPDATE renders SET tries = 0, claimedAt = 0 WHERE ${TODO} AND tries >= ?`, MAX_TRIES)
   announce('work')
@@ -136,6 +140,7 @@ export async function renderApi(req, pathname, read) {
     setMeta('rendererSeen', String(Date.now()))
     // The first version of the program can't draw the turning view and asks again by itself.
     const current = Number(body.version) >= 2
+    if (body.again === true) redrawIncomplete()
     const job = await until('work', current ? 25 * SECOND : 0, () => claim(current))
     return { job: job || null }
   }

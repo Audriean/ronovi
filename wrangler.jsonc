@@ -6,6 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   // Without this, every deploy deletes plain variables added in the Cloudflare dashboard.
   "keep_vars": true,
+  // "on" asks for the SITE_PASSWORD secret before anything is shown. See cloudflare/lock.mjs.
+  "vars": { "SITE_LOCK": "on" },
+  "ratelimits": [{ "name": "GATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  "workers_dev": false,
+  "preview_urls": false,
   "build": {
     "command": "node cloudflare/build.mjs"
   },
@@ -13,7 +18,9 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/*", "!/brand/*", "!/staff/*.js", "!/staff/*.css", "!/staff/fonts/*"]
+    // Everything goes through the Worker while the site is locked. Without the lock, these can skip it again:
+    // ["/*", "!/brand/*", "!/staff/*.js", "!/staff/*.css", "!/staff/fonts/*"]
+    "run_worker_first": true
   },
   "durable_objects": {
     "bindings": [{ "name": "SITE", "class_name": "Site" }]

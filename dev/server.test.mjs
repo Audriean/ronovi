@@ -66,7 +66,7 @@ before(async () => {
   const root = path.join(import.meta.dirname, '..')
   const command = worker
     ? [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', PORT, '--ip', 'localhost', '--persist-to', data, '--show-interactive-dev-session=false',
-        ...Object.entries({ ...settings, RONOVI_OWNER_PASSWORD: ownerPassword }).flatMap(([name, value]) => ['--var', `${name}:${value}`])]
+        ...Object.entries({ ...settings, RONOVI_OWNER_PASSWORD: ownerPassword, SITE_LOCK: 'off' }).flatMap(([name, value]) => ['--var', `${name}:${value}`])]
     : [path.join(import.meta.dirname, 'preview.mjs')]
   server = spawn(process.execPath, command, { cwd: root, env: { ...process.env, PORT, RONOVI_DATA: data, ...settings }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((done, fail) => {
@@ -473,6 +473,7 @@ test('avatars are drawn by the render program', async () => {
   const { browser, id } = await player('Drawn', '902')
   const look = await browser.json('/api/ronovi/avatar')
   assert.equal(look.picture.waiting, true)
+  assert.deepEqual([look.colors.head, look.colors.torso, look.colors.leftLeg], ['#f5cd30', '#0d69ac', '#a4bd47'])
   const saved = await browser.post('/api/ronovi/avatar', { colors: { ...look.colors, torso: '#123456' }, worn: [] })
   assert.equal(saved.picture.url, null)
   assert.equal((await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].state, 'Pending')
@@ -483,6 +484,10 @@ test('avatars are drawn by the render program', async () => {
   assert.deepEqual([job.colors.head, job.items], [look.colors.head, []])
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
   assert.equal((await render('done', { id: job.id, body: '<svg>', head: png })).status, 400)
+  assert.equal((await render('done', { id: job.id, body: png, head: png, missing: [7] })).status, 200)
+  // A program that can suddenly get more items draws unfinished avatars again.
+  do job = (await render('next', { again: true })).job; while (job && job.colors.torso !== '#123456')
+  assert.ok(job)
   assert.equal((await render('done', { id: job.id, body: png, head: png, missing: [7] })).status, 200)
 
   const { picture } = await browser.json('/api/ronovi/avatar')
@@ -550,6 +555,25 @@ test('backgrounds take pictures from everyone and videos from staff', async () =
   assert.equal((await browser.request(background.url)).status, 404)
 })
 
+test('profile decorations are saved, shown and checked', async () => {
+  const { browser, id } = await player('Decorated', '950'), staff = await owner()
+  const { FRAMES, PLATES, EFFECTS } = await import('./public/brand/decorations.js')
+  const save = body => browser.post('/api/ronovi/settings/decorations', body)
+  const seen = async () => { const { frame, plate, effect } = await staff.json(`/api/ronovi/profile/${id}`); return [frame, plate, effect].map(item => item?.id ?? null) }
+  const chosen = { frame: FRAMES[0][0], plate: PLATES[0][0], effect: EFFECTS[0][0] }
+  assert.deepEqual(await seen(), [null, null, null])
+  assert.equal((await save(chosen)).status, 200)
+  assert.deepEqual(await seen(), Object.values(chosen))
+  assert.equal((await save({ ...chosen, frame: '../../secret' })).status, 400)
+  assert.equal((await save({ ...chosen, plate: { toString: 'x' } })).status, 400)
+  assert.deepEqual(await seen(), Object.values(chosen))
+  const page = await (await browser.request('/home')).text()
+  assert.ok(page.includes(`/cdn/discord/still/${chosen.frame}.png`) && page.includes(`nameplates/${chosen.plate}/asset.webm`))
+  assert.equal((await save({ frame: chosen.frame })).status, 200)
+  assert.deepEqual(await seen(), [chosen.frame, null, null])
+  for (const list of [FRAMES, PLATES, EFFECTS]) assert.equal(new Set(list.map(entry => entry[0])).size, list.length)
+})
+
 test('profiles, friends, preferences and the site settings of staff', async () => {
   const { browser, id } = await player('Fresh', '908'), staff = await owner()
   await browser.post('/api/ronovi/profile/status', { status: ' Hey  there ' })
@@ -613,4 +637,28 @@ test('messages arrive, can be sorted, and stay private', async () => {
   assert.deepEqual((await inbox(one.browser, 'archive')).map(message => message.id), [first.id])
   assert.equal((await two.browser.request(`${mail}/${first.id}`)).status, 400)
   assert.deepEqual(await inbox(one.browser, 'sent'), [])
+})
+
+test('the lock lets nobody in without the password', async () => {
+  const { lock } = await import('../cloudflare/lock.mjs')
+  const env = { SITE_LOCK: 'on', SITE_PASSWORD: 'a long + odd/password=' }
+  const ask = (path, options) => lock(new Request('https://site.test' + path, options), env)
+  const enter = (password, headers = {}) => { const body = String(new URLSearchParams({ password })); return ask('/__gate', { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(body.length), ...headers } }) }
+  for (const path of ['/', '/home', '/brand/local.js', '/cdn/js/x.js', '/api/ronovi/profile/1', '/_h/anything/v1/x']) assert.equal((await ask(path)).status, 401, path)
+  assert.doesNotMatch(await (await ask('/')).text(), /rovix/i)
+  assert.equal((await enter('wrong')).status, 401)
+  assert.equal((await enter('')).status, 401)
+  assert.equal((await enter(env.SITE_PASSWORD, { origin: 'https://other.test' })).status, 403)
+  const inside = await enter(` ${env.SITE_PASSWORD}\n`)
+  const cookie = inside.headers.get('set-cookie').split(';')[0]
+  assert.deepEqual([inside.status, inside.headers.get('location')], [303, '/'])
+  assert.equal(await ask('/home', { headers: { cookie: `other=1; ${cookie}` } }), null)
+  const [name, value] = cookie.split('='), [expires, signature] = value.split('.')
+  for (const bad of [`${name}=${Number(expires) + 1}.${signature}`, `${name}=1.${signature}`, `${name}=${expires}.${'0'.repeat(64)}`]) assert.equal((await ask('/home', { headers: { cookie: bad } })).status, 401)
+  assert.equal((await lock(new Request('https://site.test/', { headers: { cookie } }), { ...env, SITE_PASSWORD: 'another long password' })).status, 401)
+  assert.equal((await lock(new Request('https://site.test/'), { SITE_LOCK: 'on' })).status, 503)
+  assert.equal((await lock(new Request('https://site.test/'), { ...env, GATE_LIMIT: { limit: async () => ({ success: false }) } })).status, 401)
+  assert.equal(await lock(new Request('https://site.test/'), { SITE_LOCK: 'off' }), null)
+  assert.equal(await ask('/api/render/next', { method: 'POST', headers: { authorization: 'Bearer x' } }), null)
+  assert.equal((await ask('/api/render/next', { method: 'POST' })).status, 401)
 })

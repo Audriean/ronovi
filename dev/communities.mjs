@@ -1,5 +1,6 @@
 import { all, get, getMeta, run, setMeta, transaction } from './db.mjs'
 import { ApiError } from './http.mjs'
+import { frameOf } from './decorations.mjs'
 import { pictureUrl } from './avatar.mjs'
 import { deleteMedia, mediaOf, storeUpload } from './media.mjs'
 
@@ -16,7 +17,7 @@ if (!getMeta('community')) transaction(() => {
 const siteCommunity = () => Number(getMeta('community'))
 export const joinDefault = userId => void run('INSERT OR IGNORE INTO communityMembers (communityId, userId, joinedAt) SELECT id, ?, ? FROM communities WHERE id = ?', userId, Date.now(), siteCommunity())
 
-const person = user => ({ id: user.id, username: user.username, displayName: user.displayName, verified: !!user.verified, head: pictureUrl(user.id, 'Headshot') })
+const person = user => ({ id: user.id, username: user.username, displayName: user.displayName, verified: !!user.verified, head: pictureUrl(user.id, 'Headshot'), frame: frameOf(user) })
 const shape = row => ({ id: row.id, name: row.name, description: row.description, verified: !!row.verified, icon: mediaOf(row.iconId)?.url ?? null, members: row.members ?? get('SELECT COUNT(*) AS n FROM communityMembers WHERE communityId = ?', row.id).n, official: row.id === siteCommunity() })
 const WITH_COUNT = 'SELECT c.*, (SELECT COUNT(*) FROM communityMembers m WHERE m.communityId = c.id) AS members FROM communities c'
 const isMember = (id, userId) => !!get('SELECT 1 FROM communityMembers WHERE communityId = ? AND userId = ?', id, userId)

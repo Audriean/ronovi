@@ -49,13 +49,15 @@ for part, color in pairs(COLORS) do
 end
 local LIMBS = {[0] = "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}
 local FRONT = 0.45
-local worn
+local worn, plain
 local function use(object)
 	each(object, function(instance)
 		if instance:IsA("CharacterMesh") then return end
 		for _, name in pairs(CONTENT) do
 			local ok, value = pcall(function() return instance[name] end)
 			local id = ok and value and idOf(value)
+			-- Clothes without their picture would be invisible, so they count as not drawn.
+			if id and not READY[id] and instance:IsA("CharacterAppearance") then plain = true end
 			if id then instance[name] = READY[id] and ("rbxasset://rovix/" .. id) or "" end
 		end
 	end)
@@ -99,9 +101,9 @@ local function use(object)
 end
 local missing = {}
 for _, item in pairs(ITEMS) do
-	worn = false
+	worn, plain = false, false
 	for _, object in pairs(load(item[1])) do pcall(use, object) end
-	if not worn then missing[#missing + 1] = item[1] end
+	if not worn or plain then missing[#missing + 1] = item[1] end
 end
 local head = character.Head
 local camera = Instance.new("Camera", character)

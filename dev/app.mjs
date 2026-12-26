@@ -6,6 +6,7 @@ import * as discord from './discord.mjs'
 import { cdn, cdnHosts, csp, rewrite } from './cdn.mjs'
 import { avatarApi } from './avatar.mjs'
 import { communitiesApi, setIcon } from './communities.mjs'
+import { frameOf, plateOf } from './decorations.mjs'
 import { mediaOf, readUpload, serveMedia, uploadLimit } from './media.mjs'
 import { friendsApi, profileApi } from './profile.mjs'
 import { skeleton } from './public/brand/pages/skeleton.js'
@@ -115,7 +116,7 @@ const settingsPage = html => html
   .replace('</body>', '<script type="module" src="/brand/settings.js"></script></body>')
 
 function pageScripts(user, name) {
-  const site = { id: user.id, staff: !!user.isStaff, page: name, background: mediaOf(user.backgroundId), notice: getMeta('notice') || null }
+  const site = { id: user.id, staff: !!user.isStaff, page: name, background: mediaOf(user.backgroundId), frame: frameOf(user), plate: plateOf(user), notice: getMeta('notice') || null }
   return `<script>window.rovix = ${JSON.stringify(site).replaceAll('<', '\\u003c')}</script>`
     + ['brand', 'icons', 'local', 'discord', 'economy'].map(script => `<script src="/brand/${script}.js" defer></script>`).join('')
     + '<script type="module" src="/brand/pages/leave.js"></script>'

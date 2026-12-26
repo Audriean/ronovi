@@ -1,8 +1,22 @@
-import { api, ask, background, button, communityCard, date, field, h, head, itemCard, link, menu, number, page, row, section, show, toast, verified, viewer } from './kit.js'
+import { api, ask, background, button, communityCard, date, field, h, head, itemCard, link, menu, number, page, plateMedia, row, section, show, toast, verified, viewer } from './kit.js'
+import { playEffect } from './effects.js'
 import { skeleton } from './skeleton.js'
 
 const id = location.pathname.match(/\/users\/(\d+)\//)?.[1]
 const friend = action => api(`/_h/friends/v1/users/${id}/${action}`, {})
+
+let effect = null
+// The effect covers the whole page. It keeps playing when the profile reloads after a change.
+function playOver(next) {
+  if (effect?.id === next?.id) return
+  effect?.stop()
+  effect?.box.remove()
+  effect = null
+  if (!next) return
+  const box = h('div', { class: 'rx-page-effect' })
+  document.getElementById('container-main').append(box)
+  effect = { id: next.id, box, stop: playEffect(next, box) }
+}
 
 page(async function load() {
   const user = await api(`/api/ronovi/profile/${id}`)
@@ -47,8 +61,8 @@ page(async function load() {
   show(
     wide,
     h('header', { class: 'rx-header' },
-      h('div', { class: 'rx-portrait' }, bubble, head({ head: user.picture.head, online: user.online }, 'big')),
-      h('div', { class: 'rx-names' }, h('h1', { 'data-font': user.font }, user.displayName, user.verified && verified()), h('p', {}, `@${user.username}`)),
+      h('div', { class: 'rx-portrait' }, bubble, head({ head: user.picture.head, frame: user.frame, online: user.online }, 'big')),
+      h('div', { class: 'rx-names' }, h('div', { class: user.plate ? 'rx-plated' : '' }, plateMedia(user.plate), h('h1', { 'data-font': user.font }, user.displayName, user.verified && verified()), h('p', {}, `@${user.username}`))),
       h('div', { class: 'rx-actions' }, actions, more)),
     h('div', { class: 'rx-pills' }, pill(user.counts.friends, 'Friend', 'Friends', 'friends'), pill(user.counts.followers, 'Follower', 'Followers', 'followers'), pill(user.counts.following, 'Following', 'Following', 'followings'), rap),
     about, facts, expand,
@@ -56,6 +70,7 @@ page(async function load() {
       user.discord && h('span', { title: 'Discord' }, user.discord.picture && h('img', { class: 'round', src: user.discord.picture, alt: '' }), `Discord: ${user.discord.name}`)),
     items,
   )
+  playOver(user.effect)
   const friends = section(`Friends (${user.counts.friends})`, user.friends.length ? row(user.friends.map(person => h('a', { class: 'rx-person', href: `/users/${person.id}/profile` }, head(person), h('span', {}, person.displayName)))) : h('p', { class: 'rx-empty' }, 'No friends yet.'), `/users/${user.id}/friends`)
   const communities = user.communities.length > 0 && section('Communities', row(user.communities.map(communityCard)), user.own && '/communities')
   const found = await api(`/api/ronovi/profile/${id}/items`).catch(() => null)
