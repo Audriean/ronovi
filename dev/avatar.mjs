@@ -1,10 +1,16 @@
-import { all, get, run, transaction } from './db.mjs'
+import { all, get, getMeta, run, setMeta, transaction } from './db.mjs'
 import { ApiError } from './http.mjs'
 import { redraw, rendering, renderOf, retryRender, spinOf, waitForRender } from './render.mjs'
 
 export const PARTS = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']
-const SKIN = '#f2c79b', SHIRT = '#a4332f', PANTS = '#2f4a6d'
-const defaults = { head: SKIN, torso: SHIRT, leftArm: SKIN, rightArm: SKIN, leftLeg: PANTS, rightLeg: PANTS }
+const plain = (skin, shirt, pants) => ({ head: skin, torso: shirt, leftArm: skin, rightArm: skin, leftLeg: pants, rightLeg: pants })
+// The classic look: yellow skin, blue shirt, green pants.
+const defaults = plain('#f5cd30', '#0d69ac', '#a4bd47')
+// Players who saved an item while they had the first default colors get the new ones, once.
+if (!getMeta('classicColors')) {
+  run("UPDATE users SET avatar = '{}' WHERE avatar = ?", JSON.stringify(plain('#f2c79b', '#a4332f', '#2f4a6d')))
+  setMeta('classicColors', '1')
+}
 
 // Accessories stack up to a limit. Everything else replaces what was worn of the same type.
 const ACCESSORIES = new Set([8, 41, 42, 43, 44, 45, 46, 47]), MAX_ACCESSORIES = 10

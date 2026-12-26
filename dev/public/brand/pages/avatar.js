@@ -1,7 +1,7 @@
 import { api, ask, background, backgroundHint, button, confirmBox, field, h, link, menu, page, picture, show, toast, uploadBackground, viewer } from './kit.js'
 
 const PARTS = [['all', 'Whole body'], ['head', 'Head'], ['torso', 'Torso'], ['leftArm', 'Left arm'], ['rightArm', 'Right arm'], ['leftLeg', 'Left leg'], ['rightLeg', 'Right leg']]
-const COLORS = ['#ffcc99', '#f2c79b', '#eab892', '#d09a72', '#a86f4c', '#7c5237', '#5a3a28', '#f5cd30', '#ffffff', '#a3a2a5', '#635f62', '#1b2a35', '#c4281c', '#a4332f', '#da8541', '#4b974b', '#287f47', '#0d69ac', '#2f4a6d', '#6e99ca', '#6b327c', '#e8bac8']
+const COLORS = ['#ffcc99', '#f2c79b', '#eab892', '#d09a72', '#a86f4c', '#7c5237', '#5a3a28', '#f5cd30', '#ffffff', '#a3a2a5', '#635f62', '#1b2a35', '#c4281c', '#a4332f', '#da8541', '#a4bd47', '#4b974b', '#287f47', '#0d69ac', '#2f4a6d', '#6e99ca', '#6b327c', '#e8bac8']
 const ACCESSORIES = [8, 41, 42, 43, 44, 45, 46, 47]
 const TABS = [
   ['Recent', [['Recently Added', () => true]]],

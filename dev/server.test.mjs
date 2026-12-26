@@ -473,6 +473,7 @@ test('avatars are drawn by the render program', async () => {
   const { browser, id } = await player('Drawn', '902')
   const look = await browser.json('/api/ronovi/avatar')
   assert.equal(look.picture.waiting, true)
+  assert.deepEqual([look.colors.head, look.colors.torso, look.colors.leftLeg], ['#f5cd30', '#0d69ac', '#a4bd47'])
   const saved = await browser.post('/api/ronovi/avatar', { colors: { ...look.colors, torso: '#123456' }, worn: [] })
   assert.equal(saved.picture.url, null)
   assert.equal((await browser.json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${id}`)).data[0].state, 'Pending')
@@ -483,6 +484,10 @@ test('avatars are drawn by the render program', async () => {
   assert.deepEqual([job.colors.head, job.items], [look.colors.head, []])
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
   assert.equal((await render('done', { id: job.id, body: '<svg>', head: png })).status, 400)
+  assert.equal((await render('done', { id: job.id, body: png, head: png, missing: [7] })).status, 200)
+  // A program that can suddenly get more items draws unfinished avatars again.
+  do job = (await render('next', { again: true })).job; while (job && job.colors.torso !== '#123456')
+  assert.ok(job)
   assert.equal((await render('done', { id: job.id, body: png, head: png, missing: [7] })).status, 200)
 
   const { picture } = await browser.json('/api/ronovi/avatar')

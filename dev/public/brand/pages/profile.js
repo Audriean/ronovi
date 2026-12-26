@@ -14,7 +14,7 @@ function playOver(next) {
   effect = null
   if (!next) return
   const box = h('div', { class: 'rx-page-effect' })
-  document.getElementById('content').append(box)
+  document.getElementById('container-main').append(box)
   effect = { id: next.id, box, stop: playEffect(next, box) }
 }
 

@@ -104,7 +104,7 @@
 .rx-plated { position: relative; width: fit-content; min-width: min(280px, 100%); max-width: 100%; padding: 6px 150px 6px 0; box-sizing: border-box; }
 .rx-plated > :not(.rx-plate) { position: relative; text-shadow: 0 0 4px var(--color-surface-0), 0 0 10px var(--color-surface-0); }
 .rx-page-effect { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
-#content:has(> .rx-page-effect) { position: relative; }
+#container-main:has(> .rx-page-effect) { position: relative; }
 .rx-effect-stage { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 450 / 880; isolation: isolate; pointer-events: none; }
 .rx-effect-stage img { position: absolute; display: block; width: 100%; max-width: none; height: auto; }
 .rx-effect-stage img[hidden] { display: none; }

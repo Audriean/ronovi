@@ -13,7 +13,7 @@ public static class RovixAssets
     const int MaxSize = 30 * 1024 * 1024;
 
     // Downloads the files that aren't in the folder yet, a few at a time, and returns the ids that are there.
-    // An empty file remembers for a day that Roblox doesn't give one out. Its name differs with a key, so adding a key tries again.
+    // An empty file remembers for a day that Roblox doesn't give one out. Its name differs for every key, so a new key tries again.
     public static long[] Fetch(long[] ids, string folder, string key)
     {
         ServicePointManager.DefaultConnectionLimit = 16;
@@ -23,10 +23,11 @@ public static class RovixAssets
             Parallel.For(0, ids.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
             {
                 var file = Path.Combine(folder, ids[i].ToString());
-                var none = file + (string.IsNullOrEmpty(key) ? ".none" : ".refused");
+                var none = file + (string.IsNullOrEmpty(key) ? ".none" : ".none-" + Name(key));
                 if (File.Exists(file)) { ready[i] = true; return; }
                 if (File.Exists(none) && File.GetLastWriteTimeUtc(none) > DateTime.UtcNow.AddDays(-1)) return;
                 var data = Download(ids[i], key);
+                if (data == null && KeyRefused) return;
                 if (data == null) { File.WriteAllBytes(none, new byte[0]); return; }
                 var part = file + "." + Guid.NewGuid().ToString("N");
                 File.WriteAllBytes(part, data);
@@ -40,6 +41,31 @@ public static class RovixAssets
         return found.ToArray();
     }
 
+    // What Roblox said the last time it turned the key down, and whether that was about the key itself.
+    public static string Refusal = "";
+    public static volatile bool KeyRefused;
+
+    public static string Name(string key)
+    {
+        using (var hash = System.Security.Cryptography.SHA256.Create())
+            return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(key)), 0, 6).Replace("-", "").ToLowerInvariant();
+    }
+
+    // Returns null when the key can download this item, and otherwise what Roblox answered.
+    public static string Check(long id, string key)
+    {
+        Refusal = "";
+        KeyRefused = false;
+        var answer = Request(KeyAddress + id, key);
+        if (answer == null) return Refusal;
+        var text = Encoding.UTF8.GetString(answer);
+        return Location.IsMatch(text) ? null : "Roblox sent no file: " + Short(text);
+    }
+
+    const string KeyAddress = "https://apis.roblox.com/asset-delivery-api/v1/assetId/";
+    static readonly Regex Location = new Regex("\"location\"\\s*:\\s*\"(https:[^\"]+)\"");
+    static string Short(string text) { text = Regex.Replace(text, "\\s+", " ").Trim(); return text.Length > 300 ? text.Substring(0, 300) : text; }
+
     // Returns null when Roblox doesn't give the file out, and throws when it couldn't be asked.
     static byte[] Download(long id, string key)
     {
@@ -47,8 +73,8 @@ public static class RovixAssets
         if (data == null && !string.IsNullOrEmpty(key))
         {
             // With a key, Roblox answers with a temporary address for the file.
-            var answer = Request("https://apis.roblox.com/asset-delivery-api/v1/assetId/" + id, key);
-            var match = answer == null ? Match.Empty : Regex.Match(Encoding.UTF8.GetString(answer), "\"location\"\\s*:\\s*\"(https:[^\"]+)\"");
+            var answer = Request(KeyAddress + id, key);
+            var match = answer == null ? Match.Empty : Location.Match(Encoding.UTF8.GetString(answer));
             if (match.Success) data = Request(Regex.Unescape(match.Groups[1].Value), null);
         }
         return data == null ? null : Convert(data);
@@ -75,6 +101,13 @@ public static class RovixAssets
             var response = error.Response as HttpWebResponse;
             if (response == null) throw;
             var status = (int)response.StatusCode;
+            if (key != null)
+            {
+                var text = "";
+                try { using (var stream = response.GetResponseStream()) text = Encoding.UTF8.GetString(Unzip(ReadAll(stream))); } catch (IOException) { } catch (WebException) { }
+                Refusal = status + " " + Short(text);
+                if (status == 401) KeyRefused = true;
+            }
             response.Close();
             if (status == 429 || status >= 500) throw;
             return null;
