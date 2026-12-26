@@ -66,7 +66,7 @@ before(async () => {
   const root = path.join(import.meta.dirname, '..')
   const command = worker
     ? [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', PORT, '--ip', 'localhost', '--persist-to', data, '--show-interactive-dev-session=false',
-        ...Object.entries({ ...settings, RONOVI_OWNER_PASSWORD: ownerPassword }).flatMap(([name, value]) => ['--var', `${name}:${value}`])]
+        ...Object.entries({ ...settings, RONOVI_OWNER_PASSWORD: ownerPassword, SITE_LOCK: 'off' }).flatMap(([name, value]) => ['--var', `${name}:${value}`])]
     : [path.join(import.meta.dirname, 'preview.mjs')]
   server = spawn(process.execPath, command, { cwd: root, env: { ...process.env, PORT, RONOVI_DATA: data, ...settings }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((done, fail) => {
@@ -637,4 +637,28 @@ test('messages arrive, can be sorted, and stay private', async () => {
   assert.deepEqual((await inbox(one.browser, 'archive')).map(message => message.id), [first.id])
   assert.equal((await two.browser.request(`${mail}/${first.id}`)).status, 400)
   assert.deepEqual(await inbox(one.browser, 'sent'), [])
+})
+
+test('the lock lets nobody in without the password', async () => {
+  const { lock } = await import('../cloudflare/lock.mjs')
+  const env = { SITE_LOCK: 'on', SITE_PASSWORD: 'a long + odd/password=' }
+  const ask = (path, options) => lock(new Request('https://site.test' + path, options), env)
+  const enter = (password, headers = {}) => { const body = String(new URLSearchParams({ password })); return ask('/__gate', { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(body.length), ...headers } }) }
+  for (const path of ['/', '/home', '/brand/local.js', '/cdn/js/x.js', '/api/ronovi/profile/1', '/_h/anything/v1/x']) assert.equal((await ask(path)).status, 401, path)
+  assert.doesNotMatch(await (await ask('/')).text(), /rovix/i)
+  assert.equal((await enter('wrong')).status, 401)
+  assert.equal((await enter('')).status, 401)
+  assert.equal((await enter(env.SITE_PASSWORD, { origin: 'https://other.test' })).status, 403)
+  const inside = await enter(` ${env.SITE_PASSWORD}\n`)
+  const cookie = inside.headers.get('set-cookie').split(';')[0]
+  assert.deepEqual([inside.status, inside.headers.get('location')], [303, '/'])
+  assert.equal(await ask('/home', { headers: { cookie: `other=1; ${cookie}` } }), null)
+  const [name, value] = cookie.split('='), [expires, signature] = value.split('.')
+  for (const bad of [`${name}=${Number(expires) + 1}.${signature}`, `${name}=1.${signature}`, `${name}=${expires}.${'0'.repeat(64)}`]) assert.equal((await ask('/home', { headers: { cookie: bad } })).status, 401)
+  assert.equal((await lock(new Request('https://site.test/', { headers: { cookie } }), { ...env, SITE_PASSWORD: 'another long password' })).status, 401)
+  assert.equal((await lock(new Request('https://site.test/'), { SITE_LOCK: 'on' })).status, 503)
+  assert.equal((await lock(new Request('https://site.test/'), { ...env, GATE_LIMIT: { limit: async () => ({ success: false }) } })).status, 401)
+  assert.equal(await lock(new Request('https://site.test/'), { SITE_LOCK: 'off' }), null)
+  assert.equal(await ask('/api/render/next', { method: 'POST', headers: { authorization: 'Bearer x' } }), null)
+  assert.equal((await ask('/api/render/next', { method: 'POST' })).status, 401)
 })

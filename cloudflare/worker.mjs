@@ -1,13 +1,18 @@
 import { DurableObject } from 'cloudflare:workers'
 import { cdnHosts, csp, localize, sourceOf } from '../dev/cdn.mjs'
 import { fixedAnswer } from '../dev/fixed.mjs'
+import { lock } from './lock.mjs'
 import { useStorage } from './sqlite.mjs'
 
 const DAY = 24 * 60 * 60
 
 export default {
   async fetch(request, env, ctx) {
+    const locked = await lock(request, env)
+    if (locked) return locked
     const url = new URL(request.url)
+    // These never need the database.
+    if (/^\/(brand\/|staff\/(fonts\/|.+\.(js|css)$))/.test(url.pathname)) return env.ASSETS.fetch(request)
     const asset = url.pathname.match(/^\/cdn\/([a-z-]+)\/(.+)$/)
     if (asset && Object.hasOwn(cdnHosts, asset[1]) && request.method === 'GET') return cdn(url, asset[1], asset[2], ctx)
     const fixed = await fixedAnswer(request.method, url.pathname, () => request.clone().json().then(body => body ?? {}, () => ({})))
