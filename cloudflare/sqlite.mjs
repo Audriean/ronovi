@@ -3,7 +3,7 @@ let storage
 // Called again whenever Cloudflare restarts the object inside a process that already loaded the app.
 export const useStorage = next => { storage = next }
 
-export const all = (sql, ...args) => storage.sql.exec(sql, ...args).toArray()
+export const all = (sql, ...args) => storage.sql.exec(sql, ...args.map(arg => arg instanceof Uint8Array ? arg.slice().buffer : arg)).toArray()
 export const get = (sql, ...args) => all(sql, ...args)[0]
 export const exec = sql => void all(sql)
 export function run(sql, ...args) {

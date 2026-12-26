@@ -1,5 +1,5 @@
 -- Runs inside RCCService. RovixRenderer.ps1 puts MODE, ITEMS, COLORS and READY above this.
--- "list" returns the meshes and textures the items need. "draw" returns the body and the headshot as PNGs.
+-- "list" returns "item file" for every mesh and texture the items need. "draw" returns the body and the headshot as PNGs, "spin" a full turn.
 local CONTENT = {"MeshId", "TextureId", "Texture", "ShirtTemplate", "PantsTemplate", "Graphic", "BaseTextureId", "OverlayTextureId"}
 local function each(root, action)
 	action(root)
@@ -29,7 +29,7 @@ if MODE == "list" then
 				for _, name in pairs(CONTENT) do
 					local ok, value = pcall(function() return instance[name] end)
 					local id = ok and value and idOf(value)
-					if id and id ~= "0" then found[#found + 1] = id end
+					if id and id ~= "0" then found[#found + 1] = item[1] .. " " .. id end
 				end
 			end)
 		end
@@ -48,6 +48,7 @@ for part, color in pairs(COLORS) do
 	character[part].Color = Color3.new(color[1] / 255, color[2] / 255, color[3] / 255)
 end
 local LIMBS = {[0] = "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}
+local FRONT = 0.45
 local worn
 local function use(object)
 	each(object, function(instance)
@@ -102,14 +103,24 @@ for _, item in pairs(ITEMS) do
 	for _, object in pairs(load(item[1])) do pcall(use, object) end
 	if not worn then missing[#missing + 1] = item[1] end
 end
-local pictures = {}
-local body = game:GetService("ThumbnailGenerator"):Click("PNG", 420, 420, true)
 local head = character.Head
 local camera = Instance.new("Camera", character)
 camera.Name = "ThumbnailCamera"
 camera.CameraType = Enum.CameraType.Scriptable
-camera.FieldOfView = 30
-camera.CoordinateFrame = CFrame.new((head.CFrame * CFrame.new(-1.3, 0.35, -4.6)).p, head.CFrame * Vector3.new(0, 0.05, 0))
 workspace.CurrentCamera = camera
-local headshot = game:GetService("ThumbnailGenerator"):Click("PNG", 420, 420, true)
-return body, headshot, table.concat(missing, ",")
+local function picture(view, from, to, size)
+	camera.FieldOfView = view
+	camera.CoordinateFrame = CFrame.new(from, to)
+	return game:GetService("ThumbnailGenerator"):Click("PNG", size, size, true)
+end
+-- The character faces -Z, so turn 0 looks at its front from slightly to one side.
+local center = character.Torso.Position + Vector3.new(0, -0.05, 0)
+local function around(turn, size)
+	return picture(30, (CFrame.new(center) * CFrame.Angles(0, turn, 0) * CFrame.new(0, 1.8, -12.6)).p, center, size)
+end
+if MODE == "spin" then
+	local frames = {}
+	for i = 0, FRAMES - 1 do frames[#frames + 1] = around(FRONT + i * 2 * math.pi / FRAMES, 352) end
+	return unpack(frames)
+end
+return around(FRONT, 420), picture(30, (head.CFrame * CFrame.new(-1.3, 0.35, -4.6)).p, head.CFrame * Vector3.new(0, 0.05, 0), 420), table.concat(missing, ",")

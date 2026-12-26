@@ -1,3 +1,4 @@
+import { joinDefault } from './communities.mjs'
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { get, run, transaction } from './db.mjs'
@@ -118,9 +119,10 @@ export async function createUser({ username, password, birthday, isStaff = false
   const passwordHash = await hashPassword(password)
   if (usernameTaken(username)) throw new ApiError(400, 'Username already taken.', 6)
   try {
-    const id = Number(run(`INSERT INTO users (username, displayName, passwordHash, birthday, isStaff, discordId, discordName, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, username, username, passwordHash, birthday, Number(isStaff), account?.id ?? null, account?.name ?? null, Date.now()).lastInsertRowid)
+    const id = Number(run(`INSERT INTO users (username, displayName, passwordHash, birthday, isStaff, discordId, discordName, discordAvatar, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, username, username, passwordHash, birthday, Number(isStaff), account?.id ?? null, account?.name ?? null, account?.avatar ?? null, Date.now()).lastInsertRowid)
     welcome(id)
+    joinDefault(id)
     return id
   } catch (err) {
     if (/users\.discordId/.test(err.message)) throw new ApiError(400, 'This Discord account is already linked to a Rovix account.', 11)
@@ -153,7 +155,7 @@ export function linkDiscord(userId, account) {
   return transaction(() => {
     const owner = get('SELECT id FROM users WHERE discordId = ?', account.id)
     if (owner && owner.id !== userId) return false
-    run('UPDATE users SET discordId = ?, discordName = ? WHERE id = ?', account.id, account.name, userId)
+    run('UPDATE users SET discordId = ?, discordName = ?, discordAvatar = ? WHERE id = ?', account.id, account.name, account.avatar ?? null, userId)
     return true
   })
 }

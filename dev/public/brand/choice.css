@@ -1,0 +1,12 @@
+.choice-box { display: block; min-width: 0; }
+.choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-stroke-emphasis, #55555e); border-radius: 8px; background: var(--color-surface-100, #1c1c20); color: var(--color-content-emphasis, #f2f2f3); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.choice:hover:not(:disabled) { background: var(--color-surface-200, #232328); }
+.choice:disabled { opacity: .55; cursor: default; }
+.choice > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-arrow { flex: none; width: 9px; height: 9px; margin: -5px 4px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.choice[aria-expanded=true] .choice-arrow { margin-top: 5px; transform: rotate(225deg); }
+.choice-list { position: fixed; inset: auto; margin: 0; padding: 8px; overflow-y: auto; border: 1px solid var(--color-stroke-default, #303036); border-radius: 12px; background: var(--color-surface-100, #1c1c20); color: var(--color-content-emphasis, #f2f2f3); box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.choice-list button { display: block; width: 100%; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+.choice-list button:is(:hover, :focus-visible) { background: var(--color-shift-200, #2a2a30); outline: none; }
+.choice-list button[aria-selected=true] { background: var(--color-shift-300, #33333a); }
+@media (prefers-reduced-motion: reduce) { .choice-arrow { transition: none; } }

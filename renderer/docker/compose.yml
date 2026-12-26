@@ -1,0 +1,31 @@
+name: rovix
+services:
+  # RCCService runs any script sent to it and reports to its old owner's site, so it only gets a network without internet.
+  rcc:
+    platform: linux/amd64
+    build: { context: ., dockerfile: rcc.Dockerfile }
+    init: true
+    restart: unless-stopped
+    networks: [inside]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1500m
+    volumes: ["./rcc:/source:ro", "items:/rcc/content/rovix"]
+  renderer:
+    platform: linux/amd64
+    build: { context: .., dockerfile: docker/renderer.Dockerfile }
+    init: true
+    restart: unless-stopped
+    networks: [inside, outside]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [rcc]
+    environment:
+      RENDER_KEY: ${RENDER_KEY:?Put RENDER_KEY in the .env file}
+      ROBLOX_KEY: ${ROBLOX_KEY:-}
+    volumes: ["./rcc:/rcc:ro", "items:/store"]
+networks:
+  inside: { internal: true }
+  outside: {}
+volumes:
+  items: {}

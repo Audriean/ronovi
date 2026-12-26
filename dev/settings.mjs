@@ -1,5 +1,7 @@
 import { all, get, run, temporary, transaction } from './db.mjs'
 import { ApiError, cookies, setCookie } from './http.mjs'
+import { discordPicture } from './profile.mjs'
+import { mediaOf, removeBackground, setBackground, uploadLimit } from './media.mjs'
 import * as discord from './discord.mjs'
 import * as dm from './dm.mjs'
 import * as security from './security.mjs'
@@ -33,12 +35,16 @@ export function modeOf(req) {
   return MODES.includes(mode) ? mode : 'light'
 }
 
+// What each player picked for themselves on the Browser preferences page.
+const ICONS = ['default', 'filled', 'outline', 'thin', 'two-tone']
+export const prefsOf = user => ({ icons: 'default', hideMenu: false, christmas: true, snow: true, ...JSON.parse(user?.prefs ?? '{}') })
+
 const ownedUsernames = userId => all('SELECT name FROM ownedUsernames WHERE userId = ? ORDER BY name', userId).map(row => row.name)
 
 function state({ req, user }) {
   return {
     id: user.id, username: user.username, displayName: user.displayName, gender: user.gender, credits: user.credits, acceptsRequests: !!user.acceptsRequests,
-    discord: { configured: discord.configured, name: user.discordName, shown: !!user.showDiscord, codes: dm.available },
+    discord: { configured: discord.configured, name: user.discordName, picture: discordPicture(user), shown: !!user.showDiscord, codes: dm.available },
     twoStep: user.twoStep,
     trusted: security.trustedDevices(user.id),
     events: security.recentEvents(user.id),
@@ -47,7 +53,7 @@ function state({ req, user }) {
     tier: user.tier, tiers: TIERS, badges: badgesOf(user),
     usernames: { owned: ownedUsernames(user.id), slots: usernameSlots(user.tier) },
     fonts: FONTS, font: nameFont(user), canUseFonts: user.tier >= FONT_TIER,
-    mode: modeOf(req), theme: user.theme, themes: THEMES,
+    mode: modeOf(req), theme: user.theme, themes: THEMES, prefs: prefsOf(user), icons: ICONS, background: mediaOf(user.backgroundId), uploadLimit: uploadLimit(user), isStaff: !!user.isStaff, about: user.about, status: user.status,
   }
 }
 
@@ -138,6 +144,17 @@ const operations = {
     if (!THEMES.some(t => t.key === body.theme)) throw new ApiError(400, 'Choose a theme.')
     run('UPDATE users SET theme = ? WHERE id = ?', body.theme, user.id)
   },
+  preference({ user, body }) {
+    if (body.name === 'icons' ? !ICONS.includes(body.value) : !['hideMenu', 'christmas', 'snow'].includes(body.name) || typeof body.value !== 'boolean') throw new ApiError(400, 'Invalid request.')
+    run('UPDATE users SET prefs = ? WHERE id = ?', JSON.stringify({ ...prefsOf(user), [body.name]: body.value }), user.id)
+  },
+  about({ user, body }) {
+    const about = String(body.about ?? '').trim()
+    if (about.length > 1000) throw new ApiError(400, 'Keep your bio to 1,000 characters.')
+    run('UPDATE users SET about = ? WHERE id = ?', about, user.id)
+  },
+  background: ({ user, upload }) => ({ background: setBackground(user, upload) }),
+  'background/remove': ({ user }) => void removeBackground(user.id),
   mode({ res, body }) {
     if (!MODES.includes(body.mode)) throw new ApiError(400, 'Choose a mode.')
     setCookie(res, 'ronovi_mode', body.mode, { maxAge: 365 * 24 * 60 * 60 })
@@ -193,10 +210,4 @@ export async function handleSettings(context) {
   const name = pathname.slice('/api/ronovi/settings/'.length)
   if (method !== 'POST' || !Object.hasOwn(operations, name)) throw new ApiError(404, 'Not found.')
   return await operations[name](context) ?? {}
-}
-
-export function profileExtras(id) {
-  const user = get('SELECT * FROM users WHERE id = ?', id)
-  if (!user) throw new ApiError(404, 'Player not found.')
-  return { font: nameFont(user), discord: user.showDiscord ? user.discordName : null, badges: badgesOf(user).filter(badge => badge.shown).map(({ name, image }) => ({ name, image })) }
 }

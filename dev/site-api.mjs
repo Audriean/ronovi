@@ -4,6 +4,7 @@ import { logout } from './accounts.mjs'
 import { catalogApi, thumbnails } from './catalog.mjs'
 import { messageRoutes } from './messages.mjs'
 import { socialRoutes } from './social.mjs'
+import { isOnline } from './profile.mjs'
 import { page, publicUser } from './shapes.mjs'
 
 const english = { id: 1, locale: 'en_us', name: 'English(US)', nativeName: 'English', language: { id: 41, name: 'English', nativeName: 'English', languageCode: 'en' } }
@@ -85,7 +86,7 @@ const routes = [
   ['GET', /^\/_h\/notifications\/v2\/stream-notifications\/unread-count$/, () => ({ unreadNotifications: 0, statusMessage: null })],
   ['GET', /^\/_h\/apis\/platform-chat-api\/v1\/get-user-conversations$/, () => ({ conversations: [], next_cursor: null })],
   ['POST', /^\/_h\/presence\/v1\/presence\/users$/, ({ body }) => ({
-    userPresences: (Array.isArray(body.userIds) ? body.userIds : []).slice(0, 100).map(userId => ({ userPresenceType: 0, lastLocation: 'Website', placeId: null, rootPlaceId: null, gameId: null, universeId: null, userId })),
+    userPresences: (Array.isArray(body.userIds) ? body.userIds : []).slice(0, 100).map(userId => ({ userPresenceType: Number(isOnline(Number(userId) || 0)), lastLocation: 'Website', placeId: null, rootPlaceId: null, gameId: null, universeId: null, userId })),
   })],
   ['GET', /^\/_h\/locale\/v1\/locales$/, () => ({ data: [{ locale: english, isEnabledForFullExperience: true, isEnabledForSignupAndLogin: true, isEnabledForInGameUgc: true }] })],
   ['GET', /^\/_h\/locale\/v1\/locales\/user-localization-locus-supported-locales$/, () => ({ signupAndLogin: english, generalExperience: english, ugc: english })],
