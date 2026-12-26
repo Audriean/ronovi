@@ -32,6 +32,22 @@ function Read-Settings {
 # A key that comes from the environment isn't written to disk.
 function Save-Settings($settings) { if (-not $env:RENDER_KEY) { $settings | ConvertTo-Json | Set-Content $settingsFile -Encoding ASCII } }
 
+# The Roblox key is kept in the Windows profile, encrypted for this Windows user, so it outlives this folder.
+$savedKey = Join-Path (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Rovix') 'roblox-key.txt'
+function Read-SavedKey {
+  if ($RccHost -or -not (Test-Path $savedKey)) { return '' }
+  try { return (New-Object Net.NetworkCredential('', (ConvertTo-SecureString ([IO.File]::ReadAllText($savedKey).Trim())))).Password } catch { return '' }
+}
+function Save-Key($key) {
+  if ($RccHost) { return }
+  try {
+    New-Item (Split-Path $savedKey) -ItemType Directory -Force | Out-Null
+    [IO.File]::WriteAllText($savedKey, (ConvertFrom-SecureString (ConvertTo-SecureString $key -AsPlainText -Force)))
+    if ((Read-SavedKey) -cne $key) { throw 'It could not be read back.' }
+  } catch { Say "The key could not be saved for next time: $($_.Exception.Message)" Yellow; return }
+  if ($settings.robloxKey) { $settings.robloxKey = ''; Save-Settings $settings }
+}
+
 function Find-Rcc($settings) {
   $folder = @($RccFolder, $settings.rccFolder, $PSScriptRoot, (Split-Path $PSScriptRoot)) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'RCCService.exe')) } | Select-Object -First 1
   while (-not $folder) {
@@ -165,7 +181,7 @@ function Test-Key($key) {
 function Request-Key($key) {
   $ask = -not $RccHost -and -not $Once -and -not [Console]::IsInputRedirected
   while ($true) {
-    if ($key -and (Test-Key $key)) { return $key }
+    if ($key -and (Test-Key $key)) { if ($settings.robloxKey -or $key -cne (Read-SavedKey)) { Save-Key $key }; return $key }
     if (-not $key) { Say 'Roblox API key: none, so newer clothes can not be drawn.' Yellow }
     if (-not $ask) { return $key }
     Write-Host ''
@@ -176,8 +192,6 @@ function Request-Key($key) {
     Write-Host ''
     if (-not $answer) { return $key }
     $key = $answer
-    $settings.robloxKey = $key
-    Save-Settings $settings
   }
 }
 
@@ -187,8 +201,7 @@ function Send-Site($path, $body) {
 }
 
 $settings = Read-Settings
-if ($RobloxKey) { $settings.robloxKey = $RobloxKey; Save-Settings $settings }
-$roblox = "$(@($RobloxKey, $env:ROBLOX_KEY, $settings.robloxKey) | Where-Object { $_ } | Select-Object -First 1)" -replace '\s'
+$roblox = "$(@($RobloxKey, $env:ROBLOX_KEY, $settings.robloxKey, (Read-SavedKey)) | Where-Object { $_ } | Select-Object -First 1)" -replace '\s'
 $folder = Find-Rcc $settings
 $exe = Join-Path $folder 'RCCService.exe'
 if (-not $SkipFirewall -and -not $RccHost) { Protect-Rcc $exe }
