@@ -334,6 +334,14 @@ test('username changes, themes and friend request privacy', async () => {
   assert.equal((await browser.set('constructor', {})).status, 404)
 })
 
+test('the menu can log out', async () => {
+  const { browser } = await player('LeavingPlayer', '77')
+  // The page asks for this before it logs out, and stops if it fails.
+  assert.equal((await browser.request('/_h/auth/v2/metadata')).status, 200)
+  assert.equal((await browser.post('/_h/auth/v2/logout')).status, 200)
+  assert.equal((await browser.request('/home')).status, 302)
+})
+
 test('every captured page and the staff page render', async () => {
   const staff = await owner()
   for (const [name, link] of (await (await staff.request('/_preview')).text()).matchAll(/href="(\/_preview\/[^"]+)"/g)) {

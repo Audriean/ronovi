@@ -4,6 +4,7 @@ import { ApiError, csrfFor, readJson, sameText } from './http.mjs'
 import * as accounts from './accounts.mjs'
 import * as discord from './discord.mjs'
 import { cdn, cdnHosts, csp, rewrite } from './cdn.mjs'
+import { festive } from './christmas.mjs'
 import { handleStaff } from './staff.mjs'
 import { siteApi } from './site-api.mjs'
 import { handleSettings, modeOf, profileExtras } from './settings.mjs'
@@ -115,7 +116,7 @@ function send(res, status, type, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', ...headers })
   res.end(body)
 }
-const sendHtml = (res, body, status = 200) => send(res, status, types['.html'], body)
+const sendHtml = (res, body, status = 200) => send(res, status, types['.html'], festive(body))
 const sendJson = (res, body, status = 200, headers) => send(res, status, types['.json'], JSON.stringify(body), headers)
 const redirect = (res, to) => send(res, 302, 'text/plain', '', { Location: to })
 const safePath = to => typeof to === 'string' && /^\/(?![\/\\])[^\\\s]*$/.test(to) ? to : null

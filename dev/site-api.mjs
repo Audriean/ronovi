@@ -111,7 +111,7 @@ const routes = [
     return { birthMonth, birthDay, birthYear }
   }],
   ['GET', /^\/_h\/users\/v1\/promotion-channels$/, () => ({ promotionChannelsVisibilityPrivacy: 'NoOne', facebook: null, twitter: null, youtube: null, twitch: null, guilded: null })],
-  ['GET', /^\/_h\/auth\/v1\/metadata$/, () => ({ isUpdateUsernameEnabled: false, ftuxAvatarAssetMap: '', IsEmailUpsellAtLogoutEnabled: false })],
+  ['GET', /^\/_h\/auth\/v[12]\/metadata$/, () => ({ isUpdateUsernameEnabled: false, ftuxAvatarAssetMap: '', IsEmailUpsellAtLogoutEnabled: false })],
   ['GET', /^\/_h\/auth\/v1\/username\/change\/price$/, () => ({ priceInRobux: 0 })],
   ['GET', /^\/_h\/apis\/user-settings-api\/v[12]\/user-settings/, () => ({})],
   ['GET', /^\/_h\/apis\/test-pilot-api\/v1\/beta-programs$/, () => ({ betaPrograms: [] })],
