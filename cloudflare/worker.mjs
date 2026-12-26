@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { cdnHosts, csp, localize } from '../dev/cdn.mjs'
+import { fixedAnswer } from '../dev/fixed.mjs'
 import { useStorage } from './sqlite.mjs'
 
 const DAY = 24 * 60 * 60
@@ -9,9 +10,22 @@ export default {
     const url = new URL(request.url)
     const asset = url.pathname.match(/^\/cdn\/([a-z-]+)\/(.+)$/)
     if (asset && Object.hasOwn(cdnHosts, asset[1]) && request.method === 'GET') return cdn(url, asset[1], asset[2], ctx)
+    const fixed = await fixedAnswer(request.method, url.pathname, () => request.clone().json().then(body => body ?? {}, () => ({})))
+    if (fixed) return new Response(fixed.body, { status: fixed.status, headers: { 'Content-Type': fixed.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': request.method === 'GET' ? `public, max-age=${DAY}` : 'no-store' } })
     // One object holds the accounts database, so every request sees the same data.
-    return env.SITE.get(env.SITE.idFromName('site')).fetch(request)
+    try {
+      return await env.SITE.get(env.SITE.idFromName('site')).fetch(request)
+    } catch (err) {
+      console.error('The database part of the site did not answer:', err)
+      return unavailable(url.pathname)
+    }
   },
+}
+
+function unavailable(pathname) {
+  const page = !/^\/(_h|api|v\d)\//.test(pathname), message = "Rovix can't be reached right now. Try again later."
+  const body = page ? `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rovix</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:16px;background:#121215;color:#f7f7f8;font:16px system-ui,sans-serif;text-align:center}</style><img src="/brand/app-icon.png" alt="" width="72"><p>${message}</p></html>` : JSON.stringify({ errors: [{ code: 0, message }] })
+  return new Response(body, { status: 503, headers: { 'Content-Type': page ? 'text/html; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', 'Retry-After': '300' } })
 }
 
 async function cdn(url, key, rest, ctx) {

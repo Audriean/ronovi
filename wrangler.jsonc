@@ -13,11 +13,12 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/*", "!/brand/*"]
+    "run_worker_first": ["/*", "!/brand/*", "!/staff/*.js", "!/staff/*.css", "!/staff/fonts/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "SITE", "class_name": "Site" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }],
-  "observability": { "enabled": true }
+  // Errors are logged, but not every single request: that filled the free plan's daily log limit.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }
