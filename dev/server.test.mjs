@@ -17,6 +17,31 @@ let discordUser = { id: '100', username: 'wumpus' }
 let tokenError
 const challenges = new Map(), messages = []
 
+const hat = { id: 500, itemType: 'Asset', assetType: 8, name: 'Test Hat', creatorName: 'Maker', creatorTargetId: 1, price: 40, lowestPrice: 40, itemStatus: [], itemRestrictions: [], favoriteCount: 3, taxonomy: [{ taxonomyId: 'hats' }] }
+const stock = {
+  'Asset/500': hat,
+  'Asset/501': { ...hat, id: 501, name: 'Rare Hat', price: 7, lowestPrice: 900, lowestResalePrice: 900, hasResellers: true, isOffSale: true, itemRestrictions: ['Limited'] },
+  'Asset/502': { ...hat, id: 502, name: 'Old Hat', isOffSale: true },
+  'Bundle/500': { ...hat, itemType: 'Bundle', assetType: undefined, bundleType: 1, name: 'Test Bundle', price: 0, lowestPrice: 0, bundledItems: [{ id: 600, name: 'Test Arm', type: 'Asset', assetType: 29 }, { id: 601, name: 'Look', type: 'UserOutfit' }] },
+}
+const searches = []
+let robloxDown = false
+async function roblox(req, res) {
+  const url = new URL(req.url, 'http://roblox')
+  if (robloxDown) return res.writeHead(429).end()
+  if (url.pathname === '/v1/batch') {
+    let text = ''
+    for await (const chunk of req) text += chunk
+    return res.end(JSON.stringify({ data: JSON.parse(text).map(({ requestId, targetId }) => ({ requestId, targetId, state: 'Completed', imageUrl: targetId === 501 ? 'https://elsewhere.test/x' : `https://tr.rbxcdn.com/picture-${targetId}/150/150/Hat/Png` })) }))
+  }
+  if (url.pathname === '/v2/search/items/details') {
+    searches.push(url.search)
+    return res.end(JSON.stringify({ keyword: null, previousPageCursor: null, nextPageCursor: 'more', data: Object.values(stock) }))
+  }
+  const found = stock[`${url.searchParams.get('itemType')}/${url.pathname.match(/items\/(\d+)\/details/)?.[1]}`]
+  res.writeHead(found ? 200 : 404).end(JSON.stringify(found ?? {}))
+}
+
 before(async () => {
   fake = http.createServer(async (req, res) => {
     if (req.url === '/api/oauth2/token') {
@@ -28,6 +53,7 @@ before(async () => {
       res.writeHead(challenges.get(form.get('code')) === proof && /^DiscordBot \(/.test(req.headers['user-agent']) ? 200 : 400)
       return res.end(JSON.stringify({ access_token: 'token' }))
     }
+    if (/^\/v[12]\/(catalog|search|batch)/.test(req.url)) return roblox(req, res)
     if (req.url.endsWith('/messages')) {
       let text = ''
       for await (const chunk of req) text += chunk
@@ -35,7 +61,7 @@ before(async () => {
     }
     res.end(JSON.stringify(discordUser))
   }).listen(DISCORD_PORT, 'localhost')
-  const settings = { DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: '', DISCORD_BOT_TOKEN: 'test-token', DISCORD_BASE_URL: `http://localhost:${DISCORD_PORT}` }
+  const settings = { DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: '', DISCORD_BOT_TOKEN: 'test-token', DISCORD_BASE_URL: `http://localhost:${DISCORD_PORT}`, ROBLOX_BASE_URL: `http://localhost:${DISCORD_PORT}` }
   const root = path.join(import.meta.dirname, '..')
   const command = worker
     ? [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', PORT, '--ip', 'localhost', '--persist-to', data, '--show-interactive-dev-session=false',
@@ -357,4 +383,55 @@ test('every captured page and the staff page render', async () => {
   for (const file of ['/brand/favicon.png', '/brand/brand.js', '/staff/staff.css', '/staff/fonts/inter-latin.woff2'])
     assert.equal((await staff.request(file)).status, 200, file)
   assert.match(await (await new Browser().request('/')).text(), /Log in/)
+})
+
+test('the marketplace sells Roblox items for credits', async () => {
+  const { browser, id } = await player('Shopper', '900')
+  const staff = await owner()
+  const buy = (item, expectedPrice, itemType) => browser.post(`/_h/economy/v1/purchases/products/${item}`, { expectedPrice, itemType })
+  const credits = async () => (await browser.json(`/_h/economy/v1/users/${id}/currency`)).robux
+
+  const list = '/_h/catalog/v2/search/items/details?keyword=hat&limit=30&secret=1'
+  assert.equal((await new Browser().request(list)).status, 401)
+  const found = await browser.json(list)
+  assert.deepEqual(found.data.map(item => item.price), [40, 900, null, 0])
+  assert.ok(found.data.every(item => item.creatorTargetId === 0))
+  await browser.json(list)
+  assert.deepEqual(searches, ['?keyword=hat&limit=30'])
+
+  assert.equal((await buy(500, 40)).reason, 'InsufficientFunds')
+  assert.equal((await staff.post(`/api/staff/players/${id}/credits`, { amount: '100', reason: 'Gift' })).status, 200)
+  assert.equal((await buy(500, 1)).reason, 'PriceChanged')
+  assert.equal((await buy(502, 40)).reason, 'NotForSale')
+  assert.equal((await browser.post('/_h/economy/v1/purchases/products/999', { expectedPrice: 0 })).status, 404)
+  const both = await Promise.all([buy(500, 40), buy(500, 40)])
+  assert.deepEqual(both.map(result => result.purchased).sort(), [false, true])
+  assert.equal(await credits(), 60)
+  assert.equal((await buy(500, 0, 'Bundle')).purchased, true)
+  assert.equal(await credits(), 60)
+
+  assert.deepEqual((await browser.json(`/_h/inventory/v2/users/${id}/inventory/8?limit=10`)).data.map(item => item.name), ['Test Hat'])
+  assert.deepEqual((await browser.json(`/_h/inventory/v2/users/${id}/inventory/29`)).data.map(item => item.name), ['Test Arm'])
+  assert.deepEqual((await browser.json(`/_h/catalog/v1/users/${id}/bundles/BodyParts`)).data.map(item => item.name), ['Test Bundle'])
+  assert.equal(await browser.json(`/_h/inventory/v1/users/${id}/items/asset/500/is-owned`), true)
+  assert.equal(await browser.json(`/_h/inventory/v1/users/${id}/items/asset/501/is-owned`), false)
+  const records = `/_h/apis/transaction-records/v1/users/${id}`
+  assert.deepEqual((await browser.json(`${records}/transactions?transactionType=Purchase`)).data.map(t => [t.details.name, t.currency.amount]), [['Test Hat', -40]])
+  assert.equal((await browser.json(`${records}/transaction-totals?timeFrame=Day`)).purchasesTotal, -40)
+
+  const favorite = `/_h/catalog/v1/favorites/users/${id}/assets/500/favorite`
+  await browser.post(favorite)
+  assert.equal((await browser.json(favorite)).assetId, 500)
+  assert.equal((await browser.post(favorite.replace(`users/${id}`, 'users/1'))).status, 403)
+
+  assert.equal((await browser.request('/catalog/500/x')).status, 200)
+  assert.equal((await browser.request('/catalog/999/x')).status, 404)
+  const pictures = await browser.json('/_h/thumbnails/v1/assets?assetIds=500,501&size=150x150')
+  assert.deepEqual(pictures.data.map(picture => picture.imageUrl), ['/cdn/tr/picture-500/150/150/Hat/Png', '/brand/placeholder-square.png'])
+
+  robloxDown = true
+  try {
+    assert.equal((await browser.request('/_h/catalog/v2/search/items/details?keyword=new')).status, 503)
+    assert.equal((await browser.json(list)).data.length, 4)
+  } finally { robloxDown = false }
 })

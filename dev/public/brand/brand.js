@@ -1,6 +1,6 @@
 (() => {
   const NAMES = /Roblox|ROBLOX|Robux/
-  const KEEP = '[data-ryzon-keep],.ryzon-gate,input,textarea,script,style,[class*="display-name"],[class*="user-name"],[class*="username"]:not(.page-content),[class*="description"],[class*="message-body"]'
+  const KEEP = '[data-ryzon-keep],.ryzon-gate,input,textarea,script,style,[class*="display-name"],[class*="user-name"],[class*="username"]:not(.page-content),[class*="description"],[class*="message-body"],[class*="creator-name"],.item-card-name,.item-details-name-row,.item-details-creator-container .text-label'
   const swap = text => text
     .replace(/(?:©\s*\d{4}\s*)?Roblox Corporation\. Roblox, the Roblox logo.*countries\./s, 'Rovix LLC. Not affiliated with, endorsed by or connected to Roblox Corporation.')
     .replace(/(\b(?:to|with|of|from) )?Roblox Corporation/g, (all, before) => before ? all : 'Rovix LLC')
