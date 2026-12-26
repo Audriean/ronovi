@@ -1,0 +1,315 @@
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import { spawn } from 'node:child_process'
+import { createHash, createHmac } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+const PORT = 5091, DISCORD_PORT = 5092
+const origin = `http://localhost:${PORT}`
+const data = mkdtempSync(path.join(tmpdir(), 'ronovi-test-'))
+let server, fake
+let discordUser = { id: '100', username: 'wumpus' }
+const challenges = new Map(), messages = []
+
+before(async () => {
+  fake = http.createServer(async (req, res) => {
+    if (req.url === '/api/oauth2/token') {
+      let text = ''
+      for await (const chunk of req) text += chunk
+      const form = new URLSearchParams(text)
+      const proof = createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url')
+      res.writeHead(challenges.get(form.get('code')) === proof ? 200 : 400)
+      return res.end(JSON.stringify({ access_token: 'token' }))
+    }
+    if (req.url.endsWith('/messages')) {
+      let text = ''
+      for await (const chunk of req) text += chunk
+      messages.push(JSON.parse(text).content)
+    }
+    res.end(JSON.stringify(discordUser))
+  }).listen(DISCORD_PORT, 'localhost')
+  server = spawn(process.execPath, [path.join(import.meta.dirname, 'preview.mjs')], {
+    env: { ...process.env, PORT, RONOVI_DATA: data, DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: '', DISCORD_BOT_TOKEN: 'test-token', DISCORD_BASE_URL: `http://localhost:${DISCORD_PORT}` },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  await new Promise((done, fail) => {
+    server.stdout.on('data', chunk => String(chunk).includes('Ronovi: http') && done())
+    server.on('exit', code => fail(new Error(`server exited with ${code}`)))
+  })
+})
+after(async () => {
+  fake.close()
+  const gone = new Promise(done => server.on('exit', done))
+  server.kill()
+  await gone
+  rmSync(data, { recursive: true, force: true })
+})
+
+class Browser {
+  jar = new Map()
+  csrf = ''
+  async request(url, options = {}) {
+    const res = await fetch(new URL(url, origin), { redirect: 'manual', ...options, headers: { cookie: [...this.jar].map(c => c.join('=')).join('; '), ...options.headers } })
+    for (const line of res.headers.getSetCookie()) {
+      const [, name, value] = line.match(/^([^=]+)=([^;]*)/)
+      value ? this.jar.set(name, value) : this.jar.delete(name)
+    }
+    return res
+  }
+  async post(url, body = {}, extra = {}) {
+    const send = () => this.request(url, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', 'x-csrf-token': this.csrf, ...extra } })
+    let res = await send()
+    if (res.status === 403 && res.headers.get('x-csrf-token')) { this.csrf = res.headers.get('x-csrf-token'); res = await send() }
+    return { status: res.status, ...await res.json() }
+  }
+  set(name, body) { return this.post(`/api/ronovi/settings/${name}`, body) }
+  settings() { return this.json('/api/ronovi/settings') }
+  login(name, password = 'correct horse') { return this.post('/v2/login', { cvalue: name, password }) }
+  code(code, trust = false) {
+    return this.post('/v2/login', {}, { 'rblx-challenge-type': 'twostepverification', 'rblx-challenge-metadata': Buffer.from(JSON.stringify({ code, trust })).toString('base64') })
+  }
+  async json(url) { return (await this.request(url)).json() }
+  async discord(start, account) {
+    discordUser = account
+    const authorize = new URL((await this.request(start)).headers.get('location'))
+    assert.equal(authorize.searchParams.get('scope'), 'identify')
+    challenges.set('code', authorize.searchParams.get('code_challenge'))
+    return (await this.request(`/auth/discord/callback?code=code&state=${authorize.searchParams.get('state')}`)).headers.get('location')
+  }
+}
+const form = (username, extra) => ({ username, password: 'correct horse', birthday: '2004-05-06', ...extra })
+async function player(name, discordId) {
+  const browser = new Browser()
+  await browser.discord('/auth/discord/signup', { id: discordId, username: name.toLowerCase() })
+  const made = await browser.post('/v1/signup', form(name))
+  assert.equal(made.status, 200)
+  return { browser, id: made.userId }
+}
+async function owner() {
+  const password = readFileSync(path.join(data, 'first-login.txt'), 'utf8').match(/Password: (.+)/)[1]
+  const browser = new Browser()
+  assert.equal((await browser.post('/v2/login', { ctype: 'Username', cvalue: 'ronovi', password })).status, 200)
+  return browser
+}
+
+test('sign-up needs a verified Discord account and ignores a staff flag', async () => {
+  assert.match((await new Browser().post('/v1/signup', form('NoDiscord'))).errors[0].message, /Verify with Discord/)
+  const browser = new Browser()
+  assert.equal(await browser.discord('/auth/discord/login', { id: '1', username: 'one' }), '/?mode=signup&discord=new')
+  assert.equal((await browser.json('/api/ronovi/discord')).pending, 'one')
+  assert.equal((await browser.post('/v1/signup', form('PlayerOne', { isStaff: true }))).status, 200)
+  assert.equal((await browser.json('/api/ronovi/discord')).linked, 'one')
+  assert.equal((await browser.request('/api/staff/overview')).status, 403)
+})
+
+test('a linked Discord account logs in, and forged or reused state is refused', async () => {
+  await player('PlayerTwo', '2')
+  const browser = new Browser()
+  assert.equal(await browser.discord('/auth/discord/login', { id: '2', username: 'renamed' }), '/home')
+  assert.equal((await browser.json('/api/ronovi/discord')).linked, 'renamed')
+  const other = new Browser()
+  await other.request('/auth/discord/login')
+  assert.match((await other.request('/auth/discord/callback?code=code&state=forged')).headers.get('location'), /discord=expired/)
+  assert.match((await other.request('/auth/discord/callback?code=code&state=')).headers.get('location'), /discord=expired/)
+})
+
+test('linking works once per Discord account and only returns to local pages', async () => {
+  const staff = await owner()
+  await player('PlayerThree', '3')
+  assert.equal(await staff.discord('/auth/discord/link', { id: '3', username: 'three' }), '/my/account?discord=taken')
+  assert.equal(await staff.discord('/auth/discord?return=//evil.example', { id: '4', username: 'four' }), '/my/account?discord=linked')
+  assert.equal((await staff.json('/api/ronovi/discord')).linked, 'four')
+})
+
+test('staff actions change the player and are recorded', async () => {
+  const staff = await owner()
+  const { browser, id } = await player('PlayerFive', '5')
+  const act = (name, body) => staff.post(`/api/staff/players/${id}/${name}`, body)
+  assert.equal((await act('credits', { amount: '500', reason: 'Prize' })).status, 200)
+  assert.equal((await browser.json(`/_h/economy/v1/users/${id}/currency`)).robux, 500)
+  const { data: [entry] } = await browser.json(`/_h/apis/transaction-records/v1/users/${id}/transactions?transactionType=CsAdjustment`)
+  assert.deepEqual([entry.currency.amount, entry.details.name], [500, 'Prize'])
+  assert.equal((await browser.json(`/_h/apis/transaction-records/v1/users/${id}/transaction-totals?timeFrame=Day`)).incomingRobuxTotal, 500)
+  assert.equal((await act('credits', { amount: '-501', reason: 'x' })).status, 400)
+  assert.equal((await act('credits', { amount: '1.5', reason: 'x' })).status, 400)
+  assert.equal((await act('rename', { username: 'playertwo' })).status, 400)
+  assert.equal((await act('verified', { on: true })).status, 200)
+  assert.equal((await act('moderate', { kind: 'Ban', days: '2', reason: 'Testing' })).status, 200)
+  assert.equal((await browser.request('/home')).status, 302)
+  assert.match((await new Browser().post('/v2/login', { cvalue: 'PlayerFive', password: 'correct horse' })).errors[0].message, /banned until .* Testing/)
+  assert.match(await new Browser().discord('/auth/discord/login', { id: '5', username: 'five' }), /discord=banned/)
+  assert.equal((await act('lift-ban')).status, 200)
+  assert.equal((await new Browser().post('/v2/login', { cvalue: 'PlayerFive', password: 'correct horse' })).status, 200)
+  const { activity } = await staff.json('/api/staff/activity')
+  assert.deepEqual(activity.slice(0, 4).map(a => a.action), ['lift ban', 'ban', 'verified badge', 'credits'])
+  assert.equal((await staff.json('/api/staff/players?q=%25')).players.length, 0)
+})
+
+test('players and signed-out visitors cannot use staff operations', async () => {
+  const { browser, id } = await player('PlayerSix', '6')
+  for (const visitor of [browser, new Browser()]) {
+    assert.equal((await visitor.post(`/api/staff/players/${id}/staff`, { on: true })).status, 403)
+    assert.equal((await visitor.request('/api/staff/players')).status, 403)
+  }
+  assert.equal((await browser.request('/staff')).status, 404)
+})
+
+test('requests without the token, from other sites or other hosts are refused', async () => {
+  const staff = await owner()
+  assert.equal((await staff.request('/api/staff/players/1/verified', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status, 403)
+  await staff.post('/api/staff/players/1/verified', { on: true })
+  const headers = { 'content-type': 'application/json', 'x-csrf-token': staff.csrf, origin: 'https://evil.example' }
+  assert.equal((await staff.request('/api/staff/players/1/verified', { method: 'POST', body: '{}', headers })).status, 403)
+  const status = await new Promise(done => http.get({ port: PORT, host: 'localhost', headers: { host: 'evil.example' } }, res => { res.resume(); done(res.statusCode) }))
+  assert.equal(status, 421)
+})
+
+test('login is limited and files outside the site are not served', async () => {
+  const results = await Promise.all(Array.from({ length: 14 }, () => new Browser().post('/v2/login', { cvalue: 'nobody', password: 'wrong' })))
+  assert.equal(results.filter(r => r.status === 429).length, 4)
+  for (const file of ['/..%2f..%2fdev%2fserver.test.mjs', '/%2e%2e%2fdata%2ffirst-login.txt', '/..%5cdb.mjs'])
+    assert.equal((await new Browser().request(file)).status, 404)
+})
+
+test('player search finds partial names and treats wildcards as text', async () => {
+  const { browser, id } = await player('FindMe_1', '20')
+  const search = async text => (await browser.json('/_h/apis/search-api/omni-search?verticalType=user&searchQuery=' + encodeURIComponent(text))).searchResults[0]?.contents ?? []
+  assert.deepEqual((await search('findme')).map(u => u.contentId), [id])
+  assert.equal((await search('%')).length, 0)
+  assert.equal((await search('nobodyhere')).length, 0)
+  assert.equal('discordName' in (await search('findme'))[0], false)
+})
+
+test('friend requests, follows, bio and display name', async () => {
+  const a = await player('FriendA', '21'), b = await player('FriendB', '22'), c = await player('FriendC', '23')
+  const act = (from, to, name) => from.browser.post(`/_h/friends/v1/users/${to.id}/${name}`)
+  const status = async (from, to) => (await from.browser.json(`/_h/friends/v1/users/${from.id}/friends/statuses?userIds=${to.id}`)).data[0].status
+  assert.equal((await act(a, a, 'request-friendship')).status, 400)
+  assert.equal((await act(b, a, 'accept-friend-request')).status, 400)
+  assert.equal((await act(a, b, 'request-friendship')).success, true)
+  assert.equal(await status(a, b), 'RequestSent')
+  assert.equal((await b.browser.json('/_h/friends/v1/user/friend-requests/count')).count, 1)
+  assert.equal((await act(c, a, 'accept-friend-request')).status, 400)
+  assert.equal((await act(b, a, 'accept-friend-request')).success, true)
+  assert.equal(await status(a, b), 'Friends')
+  assert.deepEqual((await a.browser.json(`/_h/friends/v1/users/${a.id}/friends/find`)).PageItems, [{ id: b.id }])
+  await act(a, b, 'unfriend')
+  assert.equal(await status(b, a), 'NotFriends')
+  await act(a, b, 'follow')
+  assert.equal((await b.browser.json(`/_h/friends/v1/users/${b.id}/followers/count`)).count, 1)
+  assert.equal((await new Browser().post(`/_h/friends/v1/users/${b.id}/follow`)).status, 401)
+
+  await a.browser.post('/_h/users/v1/description', { description: 'Hello <b>there</b>' })
+  assert.equal((await b.browser.json(`/_h/users/v1/users/${a.id}`)).description, 'Hello <b>there</b>')
+  const rename = (browser, id, newDisplayName) => browser.request(`/_h/users/v1/users/${id}/display-names`, { method: 'PATCH', body: JSON.stringify({ newDisplayName }), headers: { 'content-type': 'application/json', 'x-csrf-token': browser.csrf } })
+  assert.equal((await rename(a.browser, a.id, 'New Name')).status, 200)
+  assert.equal((await rename(a.browser, b.id, 'Hijacked')).status, 403)
+  assert.equal((await rename(a.browser, a.id, '<script>')).status, 400)
+})
+
+function appCode(key, offset = 0) {
+  const bits = [...key].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + offset))
+  const digest = createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2)))).update(counter).digest()
+  return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0')
+}
+const password = 'correct horse'
+
+test('authenticator codes are required, work once, and a trusted device skips them', async () => {
+  const { browser } = await player('AppUser', '30')
+  assert.equal((await browser.set('two-step/app', { password: 'wrong' })).status, 400)
+  const { key } = await browser.set('two-step/app', { password })
+  assert.equal((await browser.settings()).twoStep, 'none')
+  const used = appCode(key)
+  assert.equal((await browser.set('two-step/app/confirm', { code: used })).status, 200)
+  assert.equal(JSON.stringify(await browser.settings()).includes(key), false)
+
+  const other = new Browser()
+  assert.equal((await other.login('AppUser')).status, 403)
+  assert.equal((await other.request('/home')).status, 302)
+  assert.equal((await other.code(used)).status, 400)
+  assert.equal((await other.code(appCode(key, 1), true)).status, 200)
+  assert.equal((await other.request('/home')).status, 200)
+  assert.equal((await other.post('/_h/auth/v2/logout')).status, 200)
+  assert.equal((await other.request('/home')).status, 302)
+  assert.equal((await other.login('AppUser')).status, 200)
+
+  assert.match(await new Browser().discord('/auth/discord/login', { id: '30', username: 'app' }), /code=app/)
+  assert.equal((await new Browser().code('123456')).status, 400)
+  assert.equal((await browser.settings()).trusted.length, 1)
+  assert.equal((await browser.set('two-step/off', { password })).status, 200)
+  assert.equal((await browser.settings()).trusted.length, 0)
+  assert.equal((await new Browser().login('AppUser')).status, 200)
+})
+
+test('Discord codes are sent, checked and lock the linked account', async () => {
+  const { browser } = await player('DmUser', '31')
+  assert.equal((await browser.set('two-step/discord', { password })).status, 200)
+  const sent = () => messages.at(-1).match(/\d{6}/)[0]
+  assert.equal((await browser.set('two-step/discord/confirm', { code: sent() })).status, 200)
+  const other = new Browser()
+  assert.equal((await other.login('DmUser')).status, 403)
+  const code = sent()
+  assert.equal((await other.code(code === '000000' ? '000001' : '000000')).status, 400)
+  assert.equal((await other.code(code)).status, 200)
+  assert.match(await browser.discord('/auth/discord/link', { id: '32', username: 'new' }), /discord=locked/)
+})
+
+test('changing the password logs out other devices', async () => {
+  const { browser } = await player('PassUser', '33')
+  const other = new Browser()
+  await other.login('PassUser')
+  assert.equal((await browser.settings()).sessions.length, 2)
+  assert.equal((await browser.set('password', { password: 'wrong', newPassword: 'another long one' })).status, 400)
+  assert.equal((await browser.set('password', { password, newPassword: 'short' })).status, 400)
+  assert.equal((await browser.set('password', { password, newPassword: 'another long one' })).status, 200)
+  assert.equal((await other.request('/home')).status, 302)
+  assert.equal((await browser.request('/home')).status, 200)
+  assert.match((await new Browser().login('PassUser')).errors[0].message, /incorrect/i)
+  assert.equal((await new Browser().login('PassUser', 'another long one')).status, 200)
+  assert.ok((await browser.settings()).events.some(e => e.event === 'Password changed'))
+})
+
+test('donator tiers pay once and unlock their perks', async () => {
+  const staff = await owner(), { browser, id } = await player('TierUser', '34')
+  const tier = value => staff.post(`/api/staff/players/${id}/tier`, { tier: value })
+  assert.equal((await browser.post(`/api/staff/players/${id}/tier`, { tier: 6 })).status, 403)
+  assert.equal((await browser.set('font', { font: 'Serif' })).status, 403)
+  assert.equal((await browser.set('username/add', { username: 'SpareName' })).status, 400)
+  assert.equal((await browser.set('username', { username: 'q', password })).status, 400)
+  assert.equal((await tier('7')).status, 400)
+  for (const value of ['5', '0', '5']) assert.equal((await tier(value)).status, 200)
+  assert.equal((await browser.settings()).credits, 4000)
+  assert.equal((await browser.set('font', { font: 'Serif' })).status, 200)
+  assert.equal((await browser.set('username/add', { username: 'q' })).status, 200)
+  assert.equal((await browser.set('username/switch', { username: 'q' })).status, 200)
+  assert.match((await new Browser().post('/v1/signup', form('TierUser'))).errors[0].message, /./)
+  const rival = await player('Rival', '35')
+  assert.equal((await rival.browser.set('username', { username: 'tieruser', password })).status, 400)
+  assert.equal((await rival.browser.set('username/switch', { username: 'TierUser' })).status, 404)
+  const profile = () => rival.browser.json(`/api/ronovi/profile/${id}`)
+  assert.deepEqual([(await profile()).font, (await profile()).badges.map(b => b.name), (await profile()).discord], ['Serif', ['Insane Donator'], null])
+  await browser.set('badge', { id: 'donator', on: false })
+  await browser.set('show-discord', { on: true })
+  assert.deepEqual([(await profile()).badges, (await profile()).discord], [[], 'tieruser'])
+})
+
+test('username changes, themes and friend request privacy', async () => {
+  const { browser } = await player('OldName', '36'), rival = await player('Asker', '37')
+  const { id } = await browser.settings()
+  assert.equal((await browser.set('username', { username: 'asker', password })).status, 400)
+  assert.equal((await browser.set('username', { username: 'NewName', password })).status, 200)
+  assert.equal((await browser.set('username', { username: 'Another', password })).status, 400)
+  assert.equal((await browser.set('theme', { theme: '"><script>' })).status, 400)
+  await browser.set('theme', { theme: 'nitro-frost' })
+  await browser.set('mode', { mode: 'dark' })
+  assert.match(await (await browser.request('/home')).text(), /<body[^>]*theme-nitro-frost color-mode-dark dark-theme/)
+  await browser.set('friend-requests', { on: false })
+  assert.equal((await rival.browser.post(`/_h/friends/v1/users/${id}/request-friendship`)).status, 400)
+  assert.equal((await new Browser().request('/api/ronovi/settings')).status, 401)
+  assert.equal((await browser.set('constructor', {})).status, 404)
+})

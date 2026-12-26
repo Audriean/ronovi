@@ -1,0 +1,24 @@
+.dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 18px 20px 20px; border: 1px solid var(--color-stroke-default); border-radius: 12px; background: var(--color-surface-100); color: var(--color-content-default); font-size: 15px; line-height: 1.45; }
+.dialog::backdrop { background: rgb(0 0 0 / .6); }
+.dialog :is(h2, p) { margin: 0; }
+.dialog h2 { color: var(--color-content-emphasis); font-size: 20px; }
+.dialog header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.dialog .icon-btn { display: grid; place-items: center; width: 34px; height: 34px; margin-right: -8px; border: 0; background: none; color: inherit; }
+.dialog svg.icon { width: 18px; height: 18px; background: none; mask: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.dialog .form { display: grid; gap: 16px; }
+.dialog .field { display: grid; gap: 5px; margin: 0; color: var(--color-content-emphasis); font-weight: 600; }
+.dialog .field small { color: var(--color-content-default); font-size: 13px; font-weight: 400; }
+.dialog .field input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--color-stroke-emphasis); border-radius: 8px; background: var(--color-surface-0); color: var(--color-content-emphasis); font: inherit; font-weight: 400; }
+.dialog .btn { min-height: 38px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--color-shift-300); color: var(--color-content-emphasis); font: inherit; font-weight: 600; cursor: pointer; }
+.dialog .btn::after { content: none; }
+.dialog .btn.primary { background: #335fff; color: #fff; }
+.dialog .btn:disabled { opacity: .5; }
+.dialog .form > .btn { justify-self: start; }
+.dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog .actions .btn { width: auto; }
+.dialog .form-error { color: #e0525c; }
+.dialog .form-error:empty { display: none; }
+.dialog .rs-check { display: flex; align-items: center; gap: 10px; }
+.rs-key { display: grid; gap: 10px; }
+.rs-key code { padding: 10px 12px; border-radius: 8px; background: var(--color-surface-0); color: var(--color-content-emphasis); font: 15px/1.5 Consolas, monospace; user-select: all; }
+.rs-key a { text-decoration: underline; text-underline-offset: 3px; }

@@ -1,0 +1,48 @@
+.icon-logo, .icon-logo-r, .icon-nav-logo { background: url(/brand/system-mark-black.png) center / contain no-repeat !important; }
+.dark-theme :is(.icon-logo, .icon-logo-r, .icon-nav-logo) { background-image: url(/brand/system-mark-white.png) !important; }
+
+.ryzon-discord-verify { display: grid; gap: 8px; }
+.ryzon-discord-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 8px; background: #5865f2; color: #fff !important; font-weight: 600; text-decoration: none !important; cursor: pointer; }
+.ryzon-discord-btn:hover { background: #4a57e0; }
+.ryzon-discord-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ryzon-discord-btn svg { width: 22px; height: 22px; flex: none; }
+.ronovi-discord-linked { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 8px; background: rgb(88 101 242 / .16); }
+.ronovi-discord-linked svg { width: 24px; height: 24px; flex: none; color: #7984f5; }
+.ronovi-discord-linked span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ronovi-discord-linked a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ronovi-discord-note { margin: 0; font-size: 14px; line-height: 1.45; }
+.ronovi-discord-note.bad { color: #d0252f; }
+.dark-theme .ronovi-discord-note.bad, .color-mode-dark .ronovi-discord-note.bad { color: #ff8f94; }
+
+
+.ryz-avatar-tools { display: none !important; }
+
+.ronovi-empty { margin: 24px 0; font-size: 16px; }
+
+.currently-wearing-avatar-with-background:not(:has(img)),
+.user-profile-header-details-avatar-container:not(:has(.thumbnail-2d-container img)),
+.avatar:not(:has(img)),
+.thumbnail-2d-container.shimmer:not(:has(img)) { display: none !important; }
+
+img[src*="roblox_logo"] { content: url(/brand/wordmark.png); object-fit: contain; }
+.right-column:has(.gift-card-instructions-container) { display: none; }
+
+.ronovi-edit { display: grid; gap: 18px; width: 100%; max-width: 480px; margin: 24px 0; }
+.ronovi-edit label { display: grid; gap: 6px; font-weight: 600; }
+.ronovi-edit textarea { height: auto; resize: vertical; }
+.ronovi-edit [role=alert] { margin: 0; color: #d0252f; }
+.ronovi-edit [role=alert]:empty { display: none; }
+
+li:has(> a:is([href*="/giftcards"], [href$="/_h/blog"], [href*="/info/blog"])),
+li:has(> button .icon-regular-building-store) { display: none !important; }
+
+li:has(> a.bg-shift-100[href$="/plus"]),
+li:has(> a[href*="/games/"] > img.width-full:only-child) { display: none !important; }
+
+[data-font=Serif] { font-family: Georgia, "Times New Roman", serif !important; }
+[data-font=Monospace] { font-family: Consolas, "Courier New", monospace !important; }
+[data-font=Handwriting] { font-family: "Segoe Print", "Bradley Hand", cursive !important; }
+[data-font=Condensed] { font-family: "Arial Narrow", "Roboto Condensed", sans-serif !important; font-stretch: condensed; }
+.ronovi-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0; font-size: 14px; }
+.ronovi-extras span { display: inline-flex; align-items: center; gap: 6px; }
+.ronovi-extras img { width: 18px; height: 18px; }
