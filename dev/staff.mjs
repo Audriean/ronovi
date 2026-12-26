@@ -2,6 +2,7 @@ import { all, get, run, transaction } from './db.mjs'
 import { ApiError } from './http.mjs'
 import { activeBan, usernameTaken, validDisplayName, validUsername } from './accounts.mjs'
 import { shortestUsername, TIERS, VERIFIED_TIER } from './donators.mjs'
+import { messageText, sendFromSite } from './messages.mjs'
 import { forgetTrusted } from './security.mjs'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -95,6 +96,11 @@ const operations = {
     if (body.kind !== 'Warning') run('DELETE FROM sessions WHERE userId = ?', user.id)
     audit(staff, body.kind.toLowerCase(), user.id, (days ? `${days} day${days === 1 ? '' : 's'}: ` : '') + reason)
   },
+  message(staff, user, body) {
+    const { subject, text } = messageText(body)
+    sendFromSite(user.id, subject, text)
+    audit(staff, 'message', user.id, subject)
+  },
   'lift-ban'(staff, user) {
     run(`UPDATE moderations SET liftedAt = ? WHERE userId = ? AND kind != 'Warning' AND liftedAt IS NULL`, Date.now(), user.id)
     audit(staff, 'lift ban', user.id, '')
@@ -113,6 +119,15 @@ export function handleStaff(staff, method, pathname, query, body) {
     if (pathname === '/api/staff/overview') return overview()
     if (pathname === '/api/staff/players') return { players: players((query.get('q') ?? '').trim().slice(0, 50)) }
     if (pathname === '/api/staff/activity') return { activity: activity(200) }
+  }
+  if (method === 'POST' && pathname === '/api/staff/announcement') {
+    const { subject, text } = messageText(body)
+    return transaction(() => {
+      const players = all('SELECT id FROM users')
+      for (const { id } of players) sendFromSite(id, subject, text)
+      audit(staff, 'message to everyone', staff.id, subject)
+      return { sent: players.length }
+    })
   }
   const [, id, name] = pathname.match(/^\/api\/staff\/players\/(\d{1,15})\/([a-z-]+)$/) ?? []
   if (method === 'POST' && Object.hasOwn(operations, name ?? '')) {

@@ -1,7 +1,6 @@
 (() => {
   const page = location.pathname.replace(/\/$/, '').toLowerCase()
   const UNAVAILABLE = {
-    '/my/avatar': "The avatar editor isn't available yet.",
     '/giftcards': "Gift cards aren't available yet.",
     '/communities/create': "You can't create communities yet.",
     '/groups/create': "You can't create communities yet.",

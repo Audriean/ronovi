@@ -1,0 +1,177 @@
+# Draws Rovix avatars with RCCService. It asks the site for work, so no port has to be opened.
+param([string]$RccFolder, [string]$Site = 'https://rovix.win', [switch]$SkipFirewall, [switch]$Once)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$port = 64989
+$settingsFile = Join-Path $PSScriptRoot 'settings.json'
+$script:service = $null
+
+function Say($text, $color = 'Gray') { Write-Host ('{0:HH:mm:ss}  {1}' -f (Get-Date), $text) -ForegroundColor $color }
+
+function Read-Settings {
+  if (Test-Path $settingsFile) { return Get-Content $settingsFile -Raw | ConvertFrom-Json }
+  $bytes = New-Object byte[] 32
+  $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $random.GetBytes($bytes)
+  $random.Dispose()
+  $settings = [pscustomobject]@{ rccFolder = ''; key = -join ($bytes | ForEach-Object { $_.ToString('x2') }) }
+  Save-Settings $settings
+  return $settings
+}
+function Save-Settings($settings) { $settings | ConvertTo-Json | Set-Content $settingsFile -Encoding ASCII }
+
+function Find-Rcc($settings) {
+  $folder = @($RccFolder, $settings.rccFolder, $PSScriptRoot, (Split-Path $PSScriptRoot)) | Where-Object { $_ -and (Test-Path (Join-Path $_ 'RCCService.exe')) } | Select-Object -First 1
+  while (-not $folder) {
+    $answer = (Read-Host 'Folder that has RCCService.exe in it').Trim().Trim('"')
+    if ($answer -and (Test-Path (Join-Path $answer 'RCCService.exe'))) { $folder = $answer } else { Say 'RCCService.exe is not in that folder.' Yellow }
+  }
+  $folder = (Resolve-Path $folder).ProviderPath
+  if ($settings.rccFolder -ne $folder) { $settings.rccFolder = $folder; Save-Settings $settings }
+  return $folder
+}
+
+# RCCService runs any script sent to its port and reports to its old owner's site, so it gets no network at all.
+function Protect-Rcc($exe) {
+  $blocked = @(Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { $_.Action -eq 'Block' -and $_.Enabled -eq 'True' } | ForEach-Object { "$($_.Direction)" } | Select-Object -Unique)
+  if ($blocked.Count -ge 2) { return }
+  Say 'Windows will ask for permission to block RCCService from the network.' Yellow
+  $path = $exe.Replace("'", "''")
+  $command = "foreach (`$way in 'Inbound', 'Outbound') { New-NetFirewallRule -DisplayName `"Rovix: block RCCService (`$way)`" -Direction `$way -Program '$path' -Action Block -Profile Any -ErrorAction Stop | Out-Null }"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+  $done = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', $encoded
+  if ($done.ExitCode -ne 0) { throw 'RCCService could not be blocked in Windows Firewall, so it was not started.' }
+}
+
+function Test-Port {
+  $client = New-Object Net.Sockets.TcpClient
+  try { $client.Connect('127.0.0.1', $port); return $true } catch { return $false } finally { $client.Close() }
+}
+function Start-Rcc($folder) {
+  if (Test-Port) { return }
+  Say 'Starting RCCService...'
+  $script:service = Start-Process (Join-Path $folder 'RCCService.exe') -ArgumentList '-Console' -WorkingDirectory $folder -WindowStyle Minimized -PassThru
+  for ($i = 0; $i -lt 30; $i++) { Start-Sleep -Seconds 1; if (Test-Port) { return } }
+  throw 'RCCService did not start.'
+}
+function Stop-Rcc {
+  if ($script:service -and -not $script:service.HasExited) { $script:service.Kill(); $script:service.WaitForExit(5000) | Out-Null }
+  $script:service = $null
+}
+
+function Invoke-Rcc($namespace, $code) {
+  $text = [Security.SecurityElement]::Escape($code)
+  $envelope = "<?xml version=`"1.0`" encoding=`"UTF-8`"?><s:Envelope xmlns:s=`"http://schemas.xmlsoap.org/soap/envelope/`" xmlns:r=`"$namespace`"><s:Body><r:BatchJobEx><r:job><r:id>$([guid]::NewGuid())</r:id><r:expirationInSeconds>40</r:expirationInSeconds><r:category>0</r:category><r:cores>1</r:cores></r:job><r:script><r:name>avatar</r:name><r:script>$text</r:script></r:script></r:BatchJobEx></s:Body></s:Envelope>"
+  $reply = Invoke-WebRequest "http://127.0.0.1:$port/" -Method Post -UseBasicParsing -TimeoutSec 60 -ContentType 'text/xml; charset=utf-8' -Headers @{ SOAPAction = "${namespace}BatchJobEx" } -Body ([Text.Encoding]::UTF8.GetBytes($envelope))
+  $content = $reply.Content
+  if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
+  return , @(([xml]$content).SelectNodes("//*[local-name()='LuaValue']/*[local-name()='value']") | ForEach-Object { $_.InnerText })
+}
+
+# Puts an item file where RCCService can read it. An empty .none file remembers that Roblox doesn't give it out.
+function Get-Asset([long]$id) {
+  $file = Join-Path $store "$id"
+  if (Test-Path $file) { return $true }
+  $none = Get-Item "$file.none" -ErrorAction SilentlyContinue
+  if ($none -and $none.LastWriteTime -gt (Get-Date).AddDays(-1)) { return $false }
+  $data = [RovixAssets]::Download($id)
+  if ($null -eq $data) { [IO.File]::WriteAllBytes("$file.none", (New-Object byte[] 0)); return $false }
+  [IO.File]::WriteAllBytes("$file.part", $data)
+  Move-Item "$file.part" $file -Force
+  return $true
+}
+
+function Convert-Colors($colors) {
+  $names = @{ head = 'Head'; torso = 'Torso'; leftArm = 'Left Arm'; rightArm = 'Right Arm'; leftLeg = 'Left Leg'; rightLeg = 'Right Leg' }
+  $parts = foreach ($name in $names.Keys) {
+    $hex = [string]$colors.$name
+    if ($hex -notmatch '^#[0-9a-f]{6}$') { throw "The color for $name is not valid." }
+    '["{0}"]={{{1},{2},{3}}}' -f $names[$name], [Convert]::ToInt32($hex.Substring(1, 2), 16), [Convert]::ToInt32($hex.Substring(3, 2), 16), [Convert]::ToInt32($hex.Substring(5, 2), 16)
+  }
+  return $parts -join ','
+}
+
+function New-Avatar($job) {
+  $ids = @($job.items | Where-Object { $_ } | ForEach-Object { [long]$_.id })
+  $absent = @()
+  $present = @(foreach ($id in $ids) { if (Get-Asset $id) { $id } else { $absent += $id } })
+  $items = 'ITEMS={' + (($present | ForEach-Object { '{"' + $_ + '"}' }) -join ',') + '}'
+  $ready = @()
+  if ($present.Count) {
+    $needed = @((Invoke-Rcc $namespace ("MODE=`"list`" $items`n" + $lua))[0] -split "`n" | Where-Object { $_ -match '^\d{1,18}$' } | Select-Object -Unique -First 300)
+    $ready = @(foreach ($id in $needed) { if (Get-Asset $id) { $id } })
+  }
+  $setup = "MODE=`"draw`" $items COLORS={$(Convert-Colors $job.colors)} READY={" + (($ready | ForEach-Object { '["' + $_ + '"]=true' }) -join ',') + "}`n"
+  $result = Invoke-Rcc $namespace ($setup + $lua)
+  if ($result.Count -lt 2) { throw 'RCCService sent no picture back.' }
+  $absent += @("$($result[2])" -split ',' | Where-Object { $_ } | ForEach-Object { [long]$_ })
+  return @{ id = $job.id; body = $result[0] -replace '\s'; head = $result[1] -replace '\s'; missing = $absent }
+}
+
+function Send-Site($path, $body) {
+  $json = ConvertTo-Json $body -Depth 5 -Compress
+  Invoke-RestMethod "$Site/api/render/$path" -Method Post -TimeoutSec 60 -ContentType 'application/json' -Headers @{ Authorization = "Bearer $($settings.key)" } -Body $json
+}
+
+$settings = Read-Settings
+$folder = Find-Rcc $settings
+$exe = Join-Path $folder 'RCCService.exe'
+if (-not $SkipFirewall) { Protect-Rcc $exe }
+Add-Type -Path (Join-Path $PSScriptRoot 'Assets.cs') -IgnoreWarnings -WarningAction SilentlyContinue
+$lua = Get-Content (Join-Path $PSScriptRoot 'avatar.lua') -Raw
+$store = Join-Path (Join-Path $folder 'content') 'rovix'
+New-Item $store -ItemType Directory -Force | Out-Null
+# Copies of RCCService are often patched to another domain, and its commands carry that domain.
+$found = [regex]::Match([Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($exe)), 'http://[\w.-]{4,40}/(?=RCCServiceSoap)')
+if (-not $found.Success) { throw 'This RCCService.exe has a different job interface, so it can not be used.' }
+$namespace = $found.Value
+
+Say "Site: $Site" Cyan
+Say "RCCService: $folder" Cyan
+$connected = $false
+$lastWork = Get-Date
+$failures = 0
+try {
+  while ($true) {
+    $job = $null
+    try {
+      $job = (Send-Site 'next' @{}).job
+      if (-not $connected) { Say 'Connected. Avatars are drawn as players change them. Keep this window open.' Green; $connected = $true }
+    } catch {
+      $connected = $false
+      $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+      if ($status -in 401, 404) {
+        Say 'The site does not know this key yet. In Cloudflare, open the website Worker, then Settings, then Variables and Secrets,' Yellow
+        Say 'and add a Secret named RENDER_KEY with this value:' Yellow
+        Write-Host "`n  $($settings.key)`n" -ForegroundColor White
+        Say 'Waiting for it...' Yellow
+      } else { Say "The site did not answer: $($_.Exception.Message)" Yellow }
+      if ($Once) { exit 1 }
+      Start-Sleep -Seconds 30
+      continue
+    }
+    if ($job) {
+      $lastWork = Get-Date
+      try {
+        Start-Rcc $folder
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        $picture = New-Avatar $job
+        Send-Site 'done' $picture | Out-Null
+        $failures = 0
+        $note = if ($picture.missing.Count) { " Not drawn: $($picture.missing -join ', ')" } else { '' }
+        Say ("Avatar drawn in {0:n1} s.{1}" -f $watch.Elapsed.TotalSeconds, $note)
+      } catch {
+        Say "Could not draw an avatar: $($_.Exception.Message)" Red
+        Stop-Rcc
+        $failures++
+        Start-Sleep -Seconds ([Math]::Min(5 * $failures, 60))
+      }
+      continue
+    }
+    if ($Once) { break }
+    # Ask often while people are changing avatars, and rarely otherwise to stay within Cloudflare's free limits.
+    Start-Sleep -Seconds $(if (((Get-Date) - $lastWork).TotalMinutes -lt 3) { 2 } else { 20 })
+  }
+} finally { Stop-Rcc }

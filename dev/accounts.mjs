@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { get, run, transaction } from './db.mjs'
+import { welcome } from './messages.mjs'
 import { ApiError, cookies, setCookie } from './http.mjs'
 import * as discord from './discord.mjs'
 import { clearAttempts, countAttempt, deviceName, finishChallenge, hashToken, logEvent, needsCode, startChallenge } from './security.mjs'
@@ -117,8 +118,10 @@ export async function createUser({ username, password, birthday, isStaff = false
   const passwordHash = await hashPassword(password)
   if (usernameTaken(username)) throw new ApiError(400, 'Username already taken.', 6)
   try {
-    return Number(run(`INSERT INTO users (username, displayName, passwordHash, birthday, isStaff, discordId, discordName, createdAt)
+    const id = Number(run(`INSERT INTO users (username, displayName, passwordHash, birthday, isStaff, discordId, discordName, createdAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, username, username, passwordHash, birthday, Number(isStaff), account?.id ?? null, account?.name ?? null, Date.now()).lastInsertRowid)
+    welcome(id)
+    return id
   } catch (err) {
     if (/users\.discordId/.test(err.message)) throw new ApiError(400, 'This Discord account is already linked to a Rovix account.', 11)
     if (/users\.username/.test(err.message)) throw new ApiError(400, 'Username already taken.', 6)

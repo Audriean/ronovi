@@ -51,7 +51,7 @@ export function button(label, onclick) {
 export function field(label, name, { type = 'text', options, ...rest } = {}, hint) {
   const control = options
     ? h('select', { name, ...rest }, options.map(o => h('option', { value: o.value }, o.label)))
-    : h('input', { name, type, required: true, ...rest })
+    : h(type === 'textarea' ? 'textarea' : 'input', { name, ...type !== 'textarea' && { type }, required: true, ...rest })
   return h('label', { class: 'field' }, h('span', {}, label), control, hint && h('small', {}, hint))
 }
 

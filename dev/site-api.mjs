@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { all, get } from './db.mjs'
 import { logout } from './accounts.mjs'
 import { catalogApi, thumbnails } from './catalog.mjs'
+import { messageRoutes } from './messages.mjs'
 import { socialRoutes } from './social.mjs'
 import { page, publicUser } from './shapes.mjs'
 
@@ -21,6 +22,7 @@ const reported = new Set()
 
 const routes = [
   ...socialRoutes,
+  ...messageRoutes,
   ['POST', /^\/_h\/auth\/v2\/logout$/, ({ req, res }) => logout(req, res)],
   ['GET', /^\/_h\/users\/v1\/users\/authenticated$/, ({ user }) => user ? publicUser(user) : undefined],
   ['GET', /^\/_h\/users\/v1\/users\/(\d+)$/, ({ match }) => {
@@ -62,7 +64,7 @@ const routes = [
 
   ['POST', /^\/_h\/thumbnails\/v1\/batch$/, async ({ body, user }) => ({ data: await thumbnails(!Array.isArray(body) ? [] : user ? body : body.map(item => ({ ...item, type: 'Signed out' }))) })],
   ['GET', /^\/_h\/thumbnails\/v1\/(users\/[\w-]+|assets|games\/icons|places\/gameicons|groups\/icons|bundles\/thumbnails|badges\/icons)$/, async ({ query, match, user }) => {
-    const type = user && { assets: 'Asset', 'bundles/thumbnails': 'BundleThumbnail' }[match[1]]
+    const type = match[1].startsWith('users/') ? match[1].slice(6) : user && { assets: 'Asset', 'bundles/thumbnails': 'BundleThumbnail' }[match[1]]
     const ids = [...query.entries()].filter(([key]) => /ids(\[\])?$/i.test(key)).flatMap(([, value]) => value.split(','))
     return { data: await thumbnails(ids.map(targetId => ({ targetId, type, size: query.get('size') }))) }
   }],
@@ -77,11 +79,9 @@ const routes = [
   })],
   ['GET', /^\/_h\/apis\/explore-api\/v1\/get-sorts$/, () => ({ sorts: [], nextSortsPageToken: '' })],
   ['GET', /^\/_h\/catalog\/v1\/catalog\/metadata$/, () => ({ numberOfCatalogItemsToDisplayOnSplash: 0, isCatalogSortsFromApiEnabled: true, is3dInEachItemCardEnabled: false, timeoutOn3dThumbnailRequestInMs: 0, isPremiumPriceOnItemTilesEnabled: false, isPremiumIconOnItemTilesEnabled: false, isPremiumSortEnabled: false })],
-  ['GET', /^\/_h\/privatemessages\/v1\/messages$/, () => ({ collection: [], totalCollectionSize: 0, totalPages: 0, pageNumber: 0 })],
   ['GET', /^\/_h\/privatemessages\/v1\/announcements(?:\/metadata)?$/, () => ({ collection: [], totalCollectionSize: 0, numOfAnnouncements: 0 })],
   ['GET', /^\/_h\/groups\/v1\/users\/\d+\/groups\/roles$/, () => ({ data: [] })],
   ['GET', /^\/_h\/trades\/v1\/trades\/inbound\/count$/, () => ({ count: 0 })],
-  ['GET', /^\/_h\/privatemessages\/v1\/messages\/unread\/count$/, () => ({ count: 0 })],
   ['GET', /^\/_h\/notifications\/v2\/stream-notifications\/unread-count$/, () => ({ unreadNotifications: 0, statusMessage: null })],
   ['GET', /^\/_h\/apis\/platform-chat-api\/v1\/get-user-conversations$/, () => ({ conversations: [], next_cursor: null })],
   ['POST', /^\/_h\/presence\/v1\/presence\/users$/, ({ body }) => ({

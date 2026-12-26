@@ -11,9 +11,19 @@ function ask(title, fields, action, submit) {
   const box = dialog(title, form(fields, async values => { await submit(values); box.close() }, action))
 }
 
+const messageFields = () => [
+  field('Subject', 'subject', { maxLength: 256 }),
+  field('Message', 'body', { type: 'textarea', maxLength: 10000, rows: 6 }, 'It arrives in their Messages from Rovix.'),
+]
+const announce = () => ask('Message everyone', messageFields(), 'Send to everyone', async values => {
+  const { sent } = await api('/api/staff/announcement', values)
+  toast(`Sent to ${sent.toLocaleString()} player${sent === 1 ? '' : 's'}`)
+})
+
 async function overview() {
   const o = await api('/api/staff/overview')
   return [
+    h('div', { class: 'staff-bar' }, button('Message everyone', announce)),
     h('dl', { class: 'facts stats' }, stat('Players', o.players), stat('New today', o.newToday), stat('Discord linked', o.discordLinked), stat('Staff', o.staff), stat('Active bans', o.activeBans)),
     section('Latest activity', o.recent.length ? activityTable(o.recent) : noActivity(), o.recent.length > 0 && '#activity'),
   ]
@@ -47,6 +57,7 @@ async function players() {
       item('Donator tier', () => ask('Donator tier', [
         field('Tier', 'tier', { options: ['None', 'Donator', 'Fly Donator', 'Sky Donator', 'High Donator', 'Insane Donator', 'Godly Donator'].map((label, value) => ({ value, label })) }, `Now: ${user.tier || 'none'}. Reaching a tier for the first time also gives its credits.`),
       ], 'Save', v => act(user, 'tier', v, 'Tier updated'))),
+      item('Send message', () => ask(`Message ${user.username}`, messageFields(), 'Send', v => act(user, 'message', v, 'Message sent'))),
       user.twoStep !== 'none' && item('Reset two-step', () => ask('Reset two-step', [
         field('Reason', 'reason', { maxLength: 200 }, 'Only do this after checking it is really them.'),
       ], 'Reset', v => act(user, 'reset-two-step', v, 'Two-step reset'))),

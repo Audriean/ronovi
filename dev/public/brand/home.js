@@ -65,16 +65,23 @@
   const portrait = element('a', 'ronovi-home-circle')
   portrait.href = '/users/profile'
   portrait.setAttribute('aria-label', 'Your profile')
-  portrait.append(picture())
+  const faces = new Map([me, ...list.slice(0, 12)].map(player => [player.id, picture()]))
+  json(`/_h/thumbnails/v1/users/avatar-headshot?userIds=${[...faces.keys()]}&size=150x150`).then(found => {
+    for (const { targetId, imageUrl } of found?.data ?? []) if (faces.has(targetId)) faces.get(targetId).src = imageUrl
+  })
+  portrait.append(faces.get(me.id))
   hello.append(portrait, element('h1', '', `Hello, ${me.displayName}`))
 
   const people = element('div', 'ronovi-home-people')
   people.append(person('Add Friends', '/search/users', element('span', 'ronovi-home-plus', '+'), requests?.count))
-  for (const friend of list.slice(0, 12)) people.append(person(friend.displayName, `/users/${friend.id}/profile`, picture()))
+  for (const friend of list.slice(0, 12)) people.append(person(friend.displayName, `/users/${friend.id}/profile`, faces.get(friend.id)))
   const circle = element('section')
   circle.append(heading(`Friends (${list.length})`, '/users/friends'), people)
 
   home.append(hello, circle, ...ROWS.map(([title, count], i) => games(title, count, i * 2)))
-  content.prepend(home)
   content.classList.add('ronovi-has-home')
+  // The captured page clears this element when its own script starts, which can be before or after this one.
+  const place = () => { if (home.parentElement !== content) content.prepend(home) }
+  new MutationObserver(place).observe(content, { childList: true })
+  place()
 })()
